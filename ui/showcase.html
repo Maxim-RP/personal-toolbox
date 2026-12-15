@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Design System · Personal Toolbox</title>
+  <link rel="icon" href="./icons.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./ui.css">
+  <link rel="stylesheet" href="./showcase.css">
+  <script type="module" src="./showcase.js"></script>
+</head>
+<body>
+  <header class="showcase-header">
+    <div class="pt-container showcase-header__inner">
+      <p class="pt-cluster showcase-brand">
+        <span class="showcase-mark"><svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#toolbox"/></svg></span>
+        Personal Toolbox
+      </p>
+      <div class="pt-cluster showcase-theme">
+        <label for="theme">Theme</label>
+        <select class="pt-control" id="theme" autocomplete="off">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="pt-container">
+    <div class="pt-stack showcase-intro">
+      <p class="showcase-version">Version 0.1</p>
+      <h1>Design system</h1>
+      <p class="pt-measure pt-muted">Shared controls and interaction patterns for Personal Toolbox. Try the examples with a keyboard, mouse, or touch.</p>
+    </div>
+
+    <div class="pt-stack showcase-layout">
+      <nav class="showcase-nav" aria-label="Showcase sections">
+        <a href="#foundations">Foundations</a>
+        <a href="#actions">Actions</a>
+        <a href="#forms">Form controls</a>
+        <a href="#choices">Choices</a>
+        <a href="#picklists">Picklists</a>
+        <a href="#tables">Tables</a>
+        <a href="#tabs">Tabs</a>
+        <a href="#files">Files</a>
+        <a href="#feedback">Feedback</a>
+        <a href="#dialogs">Dialogs</a>
+      </nav>
+
+      <div class="pt-stack showcase-content">
+        <section class="pt-stack showcase-section" id="foundations" aria-labelledby="foundations-title">
+          <h2 id="foundations-title">Foundations</h2>
+          <div class="pt-grid">
+            <article class="pt-card pt-stack showcase-panel">
+              <h3>Typography and layout</h3>
+              <p>System type keeps labels, instructions, and results familiar across devices.</p>
+              <p class="pt-small pt-muted">Cards share a grid that stacks on narrow screens.</p>
+            </article>
+            <article class="pt-card pt-utility-card">
+              <svg class="pt-icon showcase-icon" aria-hidden="true"><use href="./icons.svg#inbox"/></svg>
+              <h3>File preview</h3>
+              <p class="pt-muted">Review the names and sizes of selected files.</p>
+              <div class="pt-cluster"><a href="#files" class="pt-button">View file example</a></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="actions" aria-labelledby="actions-title">
+          <h2 id="actions-title">Actions</h2>
+          <div class="pt-card pt-stack">
+            <div class="pt-cluster">
+              <button class="pt-button pt-button--primary" type="button" id="save-sample">Save sample</button>
+              <button class="pt-button" type="button" id="reset-sample">Reset sample</button>
+              <button class="pt-button pt-button--text" type="button" id="focus-field">Focus text field</button>
+              <button class="pt-button pt-button--destructive" type="button" data-open-dialog>Clear files</button>
+              <button class="pt-button pt-button--icon" type="button" id="dismiss-action" aria-label="Dismiss action feedback">
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#close"/></svg>
+              </button>
+              <button class="pt-button pt-button--primary" type="button" disabled>Unavailable</button>
+            </div>
+            <p class="pt-status" id="action-status" role="status">Choose an action to see its feedback.</p>
+          </div>
+          <div class="pt-card pt-stack">
+            <h3 id="button-group-title">Button group</h3>
+            <div class="pt-button-group" role="group" aria-labelledby="button-group-title" id="sample-navigation">
+              <button class="pt-button" type="button" value="-1">Previous</button>
+              <button class="pt-button" type="button" value="1">Next</button>
+            </div>
+            <p class="pt-small pt-muted" id="sample-position" role="status">Sample 1 of 3</p>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="forms" aria-labelledby="forms-title">
+          <h2 id="forms-title">Form controls</h2>
+          <div class="pt-card pt-stack">
+            <div class="pt-grid">
+              <div class="pt-field">
+                <label for="sample-title">Sample title</label>
+                <input class="pt-control" id="sample-title" type="text" placeholder="Morning notes" aria-describedby="title-hint">
+                <p class="pt-small pt-muted" id="title-hint">Use “Focus text field” above to inspect the focus ring.</p>
+              </div>
+              <div class="pt-field">
+                <label for="sample-count">Copies</label>
+                <input class="pt-control" id="sample-count" type="number" min="1" max="12" value="0" required aria-invalid="true" aria-describedby="count-error">
+                <p class="pt-field-error" id="count-error" role="status">Enter a whole number from 1 to 12.</p>
+              </div>
+              <div class="pt-field">
+                <label for="sample-format">Format</label>
+                <select class="pt-control" id="sample-format">
+                  <option>Plain text</option>
+                  <option>Markdown</option>
+                  <option>Plain text with all headings preserved</option>
+                </select>
+              </div>
+              <div class="pt-field">
+                <label for="sample-reference">Sample reference</label>
+                <input class="pt-control" id="sample-reference" type="text" value="DEMO-01" disabled>
+              </div>
+              <div class="pt-field">
+                <label for="sample-destination">Destination</label>
+                <select class="pt-control" id="sample-destination" required aria-invalid="true" aria-describedby="destination-error">
+                  <option value="">Choose a destination</option>
+                  <option>Downloads</option>
+                  <option>Sample collection</option>
+                </select>
+                <p class="pt-field-error" id="destination-error">Choose a destination to continue.</p>
+              </div>
+              <div class="pt-field">
+                <label for="sample-encoding">Encoding</label>
+                <select class="pt-control" id="sample-encoding" disabled><option>UTF-8</option></select>
+              </div>
+            </div>
+            <div class="pt-grid">
+              <fieldset class="pt-options">
+                <legend>Options</legend>
+                <label class="pt-choice"><input type="checkbox" checked> Include a title</label>
+                <label class="pt-choice"><input type="checkbox" disabled> Include metadata</label>
+              </fieldset>
+              <fieldset class="pt-options">
+                <legend>Sort order</legend>
+                <label class="pt-choice"><input type="radio" name="sort" value="name" checked> By name</label>
+                <label class="pt-choice"><input type="radio" name="sort" value="size"> By size</label>
+              </fieldset>
+              <div class="pt-field">
+                <label for="sample-quality">Preview quality</label>
+                <input class="pt-range" id="sample-quality" type="range" min="0" max="100" value="65" aria-describedby="quality-hint">
+                <p class="pt-small pt-muted" id="quality-hint">Value in percent</p>
+                <output class="pt-small" id="quality-value" for="sample-quality" aria-live="off">65%</output>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="choices" aria-labelledby="choices-title">
+          <h2 id="choices-title">Choices</h2>
+          <div class="pt-grid showcase-choice-grid">
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Checkboxes</h3>
+              <div class="pt-field">
+                <label class="pt-choice">
+                  <input type="checkbox" aria-labelledby="draft-label" aria-describedby="draft-help">
+                  <span><span id="draft-label">Keep a draft</span><span class="pt-choice__description" id="draft-help">Store a temporary copy in this tab.</span></span>
+                </label>
+                <label class="pt-choice"><input type="checkbox" checked disabled> Include the date</label>
+                <label class="pt-choice"><input type="checkbox" id="confirm-sample" required aria-invalid="true" aria-describedby="confirm-error"> Confirm sample settings</label>
+                <p class="pt-field-error" id="confirm-error" role="status">Confirm the settings before continuing.</p>
+              </div>
+            </div>
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Checkbox group</h3>
+              <fieldset class="pt-options pt-options--inline" id="export-fields">
+                <legend>Fields to export</legend>
+                <label class="pt-choice"><input type="checkbox" data-select-all> Select all</label>
+                <div class="pt-choices">
+                  <label class="pt-choice"><input type="checkbox" name="export-field" value="name" checked> Name</label>
+                  <label class="pt-choice"><input type="checkbox" name="export-field" value="size"> Size</label>
+                  <label class="pt-choice"><input type="checkbox" name="export-field" value="notes" disabled> Notes</label>
+                </div>
+              </fieldset>
+            </div>
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Radio groups</h3>
+              <fieldset class="pt-options pt-options--inline" id="delivery-method" aria-invalid="true" aria-describedby="delivery-error">
+                <legend>Delivery method (required)</legend>
+                <div class="pt-choices">
+                  <label class="pt-choice">
+                    <input type="radio" name="delivery" value="download" required aria-invalid="true" aria-labelledby="download-label" aria-describedby="download-help delivery-error">
+                    <span><span id="download-label">Download</span><span class="pt-choice__description" id="download-help">Save a local copy.</span></span>
+                  </label>
+                  <label class="pt-choice"><input type="radio" name="delivery" value="preview" required aria-invalid="true" aria-describedby="delivery-error"> Preview</label>
+                  <label class="pt-choice"><input type="radio" name="delivery" value="print" disabled> Print</label>
+                </div>
+                <p class="pt-field-error" id="delivery-error" role="status">Choose a delivery method.</p>
+              </fieldset>
+              <fieldset class="pt-options" disabled>
+                <legend>Archive format</legend>
+                <div class="pt-choices">
+                  <label class="pt-choice"><input type="radio" name="archive-format" value="zip" checked> ZIP archive</label>
+                  <label class="pt-choice"><input type="radio" name="archive-format" value="folder"> Folder</label>
+                </div>
+              </fieldset>
+            </div>
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Segmented control</h3>
+              <fieldset class="pt-options" id="sample-layout">
+                <legend>Preview layout</legend>
+                <div class="pt-segments">
+                  <label class="pt-button pt-segment">
+                    <input type="radio" name="layout" value="List" checked>
+                    <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#file"/></svg> List
+                  </label>
+                  <label class="pt-button pt-segment"><input type="radio" name="layout" value="Cards"> Cards</label>
+                  <label class="pt-button pt-segment"><input type="radio" name="layout" value="Compact" disabled> Compact</label>
+                </div>
+              </fieldset>
+              <p class="pt-small pt-muted" id="sample-layout-status" role="status">List view selected.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="picklists" aria-labelledby="picklists-title">
+          <h2 id="picklists-title">Multi-select picklists</h2>
+          <form class="pt-card pt-stack" id="picklist-form">
+            <div class="pt-grid">
+              <fieldset class="pt-options" aria-describedby="topic-error">
+                <legend id="topic-label">Topics (required)</legend>
+                <details class="pt-picklist" id="topic-picklist" data-required>
+                  <summary class="pt-control pt-picklist__trigger" aria-labelledby="topic-label topic-summary" aria-describedby="topic-error">
+                    <span id="topic-summary" data-picklist-summary="Choose topics">Choose topics</span>
+                  </summary>
+                  <div class="pt-picklist__panel pt-stack">
+                    <div class="pt-picklist__options">
+                      <label class="pt-choice"><input type="checkbox" name="topic" value="planning" checked> Planning</label>
+                      <label class="pt-choice"><input type="checkbox" name="topic" value="reference" checked> Reference notes from the outdoor planning session</label>
+                      <label class="pt-choice"><input type="checkbox" name="topic" value="draft"> Drafts</label>
+                      <label class="pt-choice"><input type="checkbox" name="topic" value="archive" disabled> Archived collections</label>
+                      <label class="pt-choice"><input type="checkbox" name="topic" value="photos"> Photos</label>
+                      <label class="pt-choice"><input type="checkbox" name="topic" value="checklists"> Checklists</label>
+                      <label class="pt-choice"><input type="checkbox" name="topic" value="travel"> Travel</label>
+                    </div>
+                    <div class="pt-button-group">
+                      <button class="pt-button pt-button--text" type="button" data-picklist-all>Select all</button>
+                      <button class="pt-button pt-button--text" type="button" data-picklist-clear>Clear all</button>
+                      <button class="pt-button" type="button" data-picklist-done>Done</button>
+                    </div>
+                  </div>
+                </details>
+                <p class="pt-field-error" id="topic-error" role="status" data-picklist-error="Choose at least one topic."></p>
+              </fieldset>
+              <fieldset class="pt-options">
+                <legend id="label-options-title">Labels</legend>
+                <details class="pt-picklist" id="label-picklist">
+                  <summary class="pt-control pt-picklist__trigger" aria-labelledby="label-options-title label-summary">
+                    <span id="label-summary" data-picklist-summary="Choose labels">Choose labels</span>
+                  </summary>
+                  <div class="pt-picklist__panel pt-stack">
+                    <div class="pt-picklist__options">
+                      <label class="pt-choice"><input type="checkbox" name="label" value="personal"> Personal</label>
+                      <label class="pt-choice"><input type="checkbox" name="label" value="shared"> Shared</label>
+                      <label class="pt-choice"><input type="checkbox" name="label" value="review"> Needs review</label>
+                    </div>
+                    <div class="pt-button-group">
+                      <button class="pt-button pt-button--text" type="button" data-picklist-clear>Clear all</button>
+                      <button class="pt-button" type="button" data-picklist-done>Done</button>
+                    </div>
+                  </div>
+                </details>
+              </fieldset>
+              <fieldset class="pt-options" disabled>
+                <legend id="locked-title">Locked labels</legend>
+                <details class="pt-picklist">
+                  <summary class="pt-control pt-picklist__trigger" aria-labelledby="locked-title locked-summary">
+                    <span id="locked-summary" data-picklist-summary="Choose labels">Choose labels</span>
+                  </summary>
+                  <div class="pt-picklist__panel pt-stack">
+                    <div class="pt-picklist__options">
+                      <label class="pt-choice"><input type="checkbox" name="locked-label" value="review" checked> Needs review</label>
+                    </div>
+                    <div class="pt-button-group"><button class="pt-button" type="button" data-picklist-done>Done</button></div>
+                  </div>
+                </details>
+              </fieldset>
+              <fieldset class="pt-options">
+                <legend id="empty-label-title">Saved labels</legend>
+                <details class="pt-picklist">
+                  <summary class="pt-control pt-picklist__trigger" aria-labelledby="empty-label-title empty-label-summary">
+                    <span id="empty-label-summary" data-picklist-summary="No labels available">No labels available</span>
+                  </summary>
+                  <div class="pt-picklist__panel pt-stack">
+                    <div class="pt-picklist__options"><p class="pt-small pt-muted">There are no saved labels to choose from.</p></div>
+                    <div class="pt-button-group"><button class="pt-button" type="button" data-picklist-done>Done</button></div>
+                  </div>
+                </details>
+              </fieldset>
+            </div>
+            <div class="pt-cluster">
+              <button class="pt-button pt-button--primary" type="submit">Review selection</button>
+              <button class="pt-button" type="button" id="load-picklist-sample">Load sample selection</button>
+              <button class="pt-button pt-button--text" type="reset">Reset examples</button>
+            </div>
+            <p class="pt-status" id="picklist-status" role="status"></p>
+          </form>
+        </section>
+
+        <section class="pt-stack showcase-section" id="tables" aria-labelledby="tables-title">
+          <h2 id="tables-title">Tables</h2>
+          <div class="pt-table-scroll" role="region" aria-labelledby="files-caption" tabindex="0">
+            <table class="pt-table pt-table--hover">
+              <caption id="files-caption">Sample file sizes</caption>
+              <thead><tr><th scope="col">Collection</th><th scope="col" class="pt-table__number">Files</th><th scope="col" class="pt-table__number">Size (KB)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Planning notes</th><td class="pt-table__number">12</td><td class="pt-table__number">184</td></tr>
+                <tr><th scope="row">Reference material</th><td class="pt-table__number">7</td><td class="pt-table__number">309</td></tr>
+                <tr><th scope="row">Draft exports</th><td class="pt-table__number">3</td><td class="pt-table__number">46</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">Total</th><td class="pt-table__number">22</td><td class="pt-table__number">539</td></tr></tfoot>
+            </table>
+          </div>
+          <div class="pt-table-scroll" role="region" aria-labelledby="archive-caption" tabindex="0">
+            <table class="pt-table">
+              <caption id="archive-caption">Archived files</caption>
+              <thead><tr><th scope="col">Collection</th><th scope="col" class="pt-table__number">Files</th><th scope="col" class="pt-table__number">Size (KB)</th></tr></thead>
+              <tbody><tr><td class="pt-table__empty" colspan="3">No collections have been archived.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="tabs" aria-labelledby="tabs-title">
+          <h2 id="tabs-title">Tabs</h2>
+          <div class="pt-grid">
+            <div class="pt-card showcase-panel">
+              <div class="pt-tabs" role="tablist" aria-label="File preview">
+                <button class="pt-button pt-tab" type="button" role="tab" id="preview-summary-tab" aria-selected="true" aria-controls="preview-summary">Summary</button>
+                <button class="pt-button pt-tab" type="button" role="tab" id="preview-history-tab" aria-selected="false" aria-controls="preview-history" tabindex="-1" disabled>History</button>
+                <button class="pt-button pt-tab" type="button" role="tab" id="preview-details-tab" aria-selected="false" aria-controls="preview-details" tabindex="-1">Details</button>
+              </div>
+              <div class="pt-tab-panel" role="tabpanel" id="preview-summary" aria-labelledby="preview-summary-tab" tabindex="0">Three sample collections are ready to review.</div>
+              <div class="pt-tab-panel" role="tabpanel" id="preview-history" aria-labelledby="preview-history-tab" tabindex="0" hidden>No history is available.</div>
+              <div class="pt-tab-panel" role="tabpanel" id="preview-details" aria-labelledby="preview-details-tab" tabindex="0" hidden>The sample collections contain 22 files.</div>
+            </div>
+            <div class="pt-card showcase-panel">
+              <div class="pt-tabs" role="tablist" aria-label="Sample settings">
+                <button class="pt-button pt-tab" type="button" role="tab" id="general-tab" aria-selected="true" aria-controls="settings-general">General</button>
+                <button class="pt-button pt-tab" type="button" role="tab" id="privacy-tab" aria-selected="false" aria-controls="settings-privacy" tabindex="-1">Privacy</button>
+              </div>
+              <div class="pt-tab-panel" role="tabpanel" id="settings-general" aria-labelledby="general-tab" tabindex="0">Sample previews use the list layout by default.</div>
+              <div class="pt-tab-panel" role="tabpanel" id="settings-privacy" aria-labelledby="privacy-tab" tabindex="0" hidden>Sample selections stay in this tab.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="files" aria-labelledby="files-title">
+          <h2 id="files-title">Files</h2>
+          <div class="pt-drop-zone pt-stack" id="file-drop">
+            <div class="pt-cluster">
+              <svg class="pt-icon showcase-icon" aria-hidden="true"><use href="./icons.svg#upload"/></svg>
+              <h3>Drop files here</h3>
+            </div>
+            <div class="pt-field">
+              <label for="file-picker">Or choose files</label>
+              <input class="pt-file-input" id="file-picker" type="file" multiple>
+            </div>
+            <div class="pt-cluster">
+              <button class="pt-button pt-button--text" type="button" id="add-sample">Add sample file</button>
+            </div>
+          </div>
+          <p class="pt-status" id="file-status" role="status"></p>
+          <div class="pt-empty" id="file-empty">
+            <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#inbox"/></svg>
+            <h3>No files selected</h3>
+            <p class="pt-muted">Choose a file or add a sample to preview its details.</p>
+          </div>
+          <ul class="pt-file-list" id="file-list" role="list" aria-label="Selected files" hidden></ul>
+          <template id="file-template">
+            <li class="pt-file-item">
+              <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#file"/></svg>
+              <div class="pt-file-item__details">
+                <p data-file-name></p>
+                <p class="pt-small pt-muted" data-file-size></p>
+              </div>
+              <button class="pt-button pt-button--icon" type="button">
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#close"/></svg>
+              </button>
+            </li>
+          </template>
+          <aside class="pt-privacy" aria-label="File privacy">
+            <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#lock"/></svg>
+            <p><strong>Files stay on this device.</strong> The showcase displays names and sizes in this tab.</p>
+          </aside>
+        </section>
+
+        <section class="pt-stack showcase-section" id="feedback" aria-labelledby="feedback-title">
+          <h2 id="feedback-title">Feedback</h2>
+          <div class="pt-grid">
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Status messages</h3>
+              <p class="pt-status"><strong>Information.</strong> Your preview is ready to review.</p>
+              <p class="pt-status pt-status--success"><strong>Success.</strong> Sample settings saved.</p>
+              <p class="pt-status pt-status--warning"><strong>Warning.</strong> One item needs your review.</p>
+              <p class="pt-status pt-status--error"><strong>Error.</strong> Choose a file to continue.</p>
+            </div>
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Progress indicators</h3>
+              <div class="pt-field">
+                <label for="sample-progress">Simulated processing</label>
+                <progress class="pt-progress" id="sample-progress" max="100" value="40">40%</progress>
+                <p class="pt-small pt-muted" id="progress-status" role="status">40% complete</p>
+              </div>
+              <div class="pt-field">
+                <label for="loading-progress">Preparing preview…</label>
+                <progress class="pt-progress" id="loading-progress">Preparing preview…</progress>
+              </div>
+              <div class="pt-cluster">
+                <button class="pt-button pt-button--primary" type="button" id="run-progress">Run progress demo</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="dialogs" aria-labelledby="dialogs-title">
+          <h2 id="dialogs-title">Dialogs</h2>
+          <div class="pt-card pt-stack">
+            <p class="pt-measure">A confirmation keeps focus in the dialog while it is open. Press Escape or choose Cancel to close it.</p>
+            <div class="pt-cluster"><button class="pt-button" type="button" data-open-dialog>Open confirmation</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="pt-dialog" id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-description">
+    <form class="pt-stack" method="dialog">
+      <h2 id="clear-title">Clear selected files?</h2>
+      <p id="clear-description">This removes the file entries from the showcase. The original files stay on your device.</p>
+      <div class="pt-cluster">
+        <button class="pt-button" value="cancel" autofocus>Cancel</button>
+        <button class="pt-button pt-button--destructive" value="clear">Clear files</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

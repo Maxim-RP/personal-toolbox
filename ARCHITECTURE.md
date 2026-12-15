@@ -20,6 +20,10 @@ Favor browser standards and a small set of moving parts to keep the toolbox port
 
 Utilities may depend on Shared UI and Core. Shared code stays independent of individual utilities and the App Shell. Keep utility logic within its module and extract shared code when a concrete reuse case appears. Avoid direct imports between utilities so that each utility can change independently.
 
+## Shared UI v0.1
+
+Utilities load one shared stylesheet and use semantic markup and opt-in classes. The root color scheme and semantic design tokens let theme and visual updates reach every utility that imports the stylesheet. Native form and dialog controls provide the corresponding browser keyboard behavior. An optional module adds file-drop behavior to the native picker and leaves validation and file processing to the caller. Horizontal tabs add independent keyboard focus management for local panels. Picklists use native disclosures and checkboxes, with an in-flow option panel and validation based on the form controls. A separate checkbox binding supports optional select-all behavior. The showcase is a separate static consumer of these public interfaces. See the [Design System guide](ui/README.md) for the contracts and supported browsers.
+
 ## Utility registry and navigation
 
 Maintain a single, explicit JavaScript registry. Give each utility a stable ID, an English name, a short description, and a module loader. The App Shell derives the catalog and navigation from the registry and loads a utility when selected. Adding a utility requires its module and a registry entry. The shell should handle unknown IDs and failed loads with a clear message and a way back to the catalog.

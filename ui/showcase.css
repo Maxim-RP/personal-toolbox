@@ -1,0 +1,84 @@
+.showcase-header {
+  background: var(--pt-surface);
+  border-block-end: var(--pt-border-width) solid var(--pt-border);
+}
+
+.showcase-header__inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pt-space-2);
+  padding-block: var(--pt-space-3);
+}
+
+.showcase-brand { gap: var(--pt-space-2); font-weight: var(--pt-weight-bold); }
+
+.showcase-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--pt-space-6);
+  block-size: var(--pt-space-6);
+  background: var(--pt-accent);
+  color: var(--pt-on-accent);
+  border-radius: var(--pt-radius-control);
+}
+
+.showcase-theme { gap: var(--pt-space-2); }
+.showcase-theme label { font-size: var(--pt-font-small); }
+.showcase-theme .pt-control { inline-size: auto; }
+
+.showcase-intro {
+  padding-block: var(--pt-space-6);
+  gap: var(--pt-space-2);
+}
+
+.showcase-version {
+  color: var(--pt-accent);
+  font-size: var(--pt-font-small);
+  font-weight: var(--pt-weight-bold);
+}
+
+.showcase-layout { padding-block-end: var(--pt-space-7); }
+
+.showcase-nav {
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pt-space-1);
+  padding-block-end: var(--pt-space-4);
+  border-block-end: var(--pt-border-width) solid var(--pt-border);
+}
+
+.showcase-nav a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--pt-control-size);
+  padding-inline: var(--pt-space-2);
+  color: var(--pt-text-muted);
+  font-size: var(--pt-font-small);
+  font-weight: var(--pt-weight-medium);
+  text-decoration: none;
+}
+
+.showcase-nav a:hover {
+  color: var(--pt-accent);
+  text-decoration: underline;
+}
+
+.showcase-content { gap: var(--pt-space-6); }
+.showcase-section { scroll-margin-block-start: var(--pt-space-4); }
+.showcase-panel { align-content: start; }
+.showcase-choice-grid { --pt-width-column: 20rem; }
+.showcase-icon { color: var(--pt-accent); }
+
+@media (min-width: 52rem) {
+  .showcase-intro { padding-block: var(--pt-space-7); }
+  .showcase-layout { grid-template-columns: minmax(9rem, 0.9fr) minmax(0, 4fr); gap: var(--pt-space-6); }
+  .showcase-nav {
+    display: grid;
+    border-block-end: 0;
+    border-inline-end: var(--pt-border-width) solid var(--pt-border);
+    padding-inline-end: var(--pt-space-4);
+  }
+}

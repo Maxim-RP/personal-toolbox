@@ -19,6 +19,6 @@ Keep common styles and behavior in Shared UI so improvements reach every utility
 - Communicate progress, success, and errors with text as well as color. Announce meaningful dynamic status changes to assistive technology and give users a clear way to recover when an action fails.
 - Use WCAG 2.2 AA as the accessibility target. Honor reduced-motion preferences and check contrast, zoom, text resizing, and touch target spacing. Verify common interactions at mobile and desktop widths in both themes.
 
-## Future component showcase
+## Component showcase
 
-Add a standalone showcase once shared components exist. Cover public usage, light and dark themes, keyboard behavior, and states such as loading, invalid input, and disabled controls. Use the same components and styles as the app.
+The standalone [component showcase](ui/showcase.html) uses the shared styles and interaction modules. See the [Design System guide](ui/README.md) for local serving instructions, component contracts, and guidance on adding shared patterns.
