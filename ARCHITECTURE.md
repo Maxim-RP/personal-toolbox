@@ -26,7 +26,9 @@ Utilities load one shared stylesheet and use semantic markup and opt-in classes.
 
 ## Application Shell v0.1
 
-`index.html` holds the application landmarks and loads `app/main.js`. The shell renders the catalog and settings, gives each route its own heading and document title, and focuses the heading after hash navigation. Utility imports are checked against the current navigation before their modules can mount. Cleanup runs before a utility view is replaced and on `pagehide` when the browser delivers it. A page restored from the browser's back/forward cache remounts its current view.
+`index.html` holds the application landmarks and loads `app/main.js`. The shell renders the catalog and settings, gives each route its own heading and document title, and focuses the heading after hash navigation. Utility imports are checked against the current navigation before their modules can mount.
+
+Cleanup runs before a utility view is replaced and when the browser delivers `pagehide` with `persisted` set to `false`. A `pagehide` with `persisted` set to `true` preserves the mounted utility and its transient state in the browser's back-forward cache. On restoration, the shell reconciles the URL hash and keeps the existing view if the route still matches. An in-flight import can finish when the page resumes if its navigation is still current.
 
 | Hash | View |
 | --- | --- |

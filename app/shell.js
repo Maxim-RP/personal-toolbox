@@ -225,7 +225,8 @@ export function startShell(utilities) {
   }
 
   window.addEventListener("hashchange", () => navigate(true));
-  window.addEventListener("pagehide", () => {
+  window.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
     revision += 1;
     activeHash = undefined;
     disposeUtility();
