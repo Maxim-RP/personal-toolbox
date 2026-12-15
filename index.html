@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Personal Toolbox brings together utilities that run in your browser.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Personal Toolbox</title>
+  <link rel="icon" href="./assets/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/app-icon-180.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./ui/ui.css">
+  <link rel="stylesheet" href="./app/shell.css">
+  <script type="module" src="./app/main.js"></script>
+</head>
+<body class="shell-page">
+  <header class="shell-header">
+    <div class="pt-container shell-header__inner">
+      <a class="pt-button pt-button--text shell-brand" href="#/">
+        <svg class="pt-icon" aria-hidden="true"><use href="./ui/icons.svg#toolbox"/></svg>
+        Personal Toolbox
+      </a>
+      <nav class="pt-cluster shell-nav" aria-label="Main">
+        <a class="pt-button pt-button--text" href="#/" data-shell-route="catalog">Catalog</a>
+        <a class="pt-button pt-button--text" href="#/settings" data-shell-route="settings">Settings</a>
+      </nav>
+    </div>
+  </header>
+  <main class="pt-container pt-stack shell-main" id="app-main">
+    <h1>Utility catalog</h1>
+    <noscript><p class="pt-status">Enable JavaScript to open the catalog and settings.</p></noscript>
+  </main>
+  <p class="shell-announcement" id="app-announcement" role="status" aria-atomic="true"></p>
+  <footer class="pt-container shell-footer">
+    <aside class="pt-privacy pt-small" aria-label="Privacy">
+      <svg class="pt-icon" aria-hidden="true"><use href="./ui/icons.svg#lock"/></svg>
+      <p>Tools run in your browser. Your theme preference stays on this device.</p>
+    </aside>
+  </footer>
+</body>
+</html>
