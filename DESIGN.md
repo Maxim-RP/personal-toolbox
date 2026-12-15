@@ -21,4 +21,4 @@ Keep common styles and behavior in Shared UI so improvements reach every utility
 
 ## Component showcase
 
-The standalone [component showcase](ui/showcase.html) uses the shared styles and file selection module. See the [Design System guide](ui/README.md) for local serving instructions, component contracts, and guidance on adding shared patterns.
+The standalone [component showcase](ui/showcase.html) uses the shared styles and interaction modules. See the [Design System guide](ui/README.md) for local serving instructions, component contracts, and guidance on adding shared patterns.

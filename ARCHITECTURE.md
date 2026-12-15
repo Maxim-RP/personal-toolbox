@@ -22,7 +22,7 @@ Utilities may depend on Shared UI and Core. Shared code stays independent of ind
 
 ## Shared UI v0.1
 
-Utilities load one shared stylesheet and use semantic markup and opt-in classes. The root color scheme and semantic design tokens let theme and visual updates reach every utility that imports the stylesheet. Native form and dialog controls provide the corresponding browser keyboard behavior. An optional module adds file-drop behavior to the native picker and leaves validation and file processing to the caller. The showcase is a separate static consumer of these public interfaces. See the [Design System guide](ui/README.md) for the contracts and supported browsers.
+Utilities load one shared stylesheet and use semantic markup and opt-in classes. The root color scheme and semantic design tokens let theme and visual updates reach every utility that imports the stylesheet. Native form and dialog controls provide the corresponding browser keyboard behavior. An optional module adds file-drop behavior to the native picker and leaves validation and file processing to the caller. Horizontal tabs add independent keyboard focus management for local panels. Picklists use native disclosures and checkboxes, with an in-flow option panel and validation based on the form controls. A separate checkbox binding supports optional select-all behavior. The showcase is a separate static consumer of these public interfaces. See the [Design System guide](ui/README.md) for the contracts and supported browsers.
 
 ## Utility registry and navigation
 

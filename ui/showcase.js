@@ -1,4 +1,7 @@
+import { bindSelectAll } from "./checkbox-group.js";
 import { bindFileDrop } from "./file-drop.js";
+import { bindPicklist } from "./picklist.js";
+import { bindTabs } from "./tabs.js";
 
 const theme = document.querySelector("#theme");
 theme.addEventListener("change", () => {
@@ -119,4 +122,60 @@ runProgress.addEventListener("click", () => {
     runProgress.textContent = "Run progress demo";
     runProgress.removeAttribute("aria-disabled");
   }, 300);
+});
+
+const sampleNavigation = document.querySelector("#sample-navigation");
+const samplePosition = document.querySelector("#sample-position");
+let sampleIndex = 0;
+sampleNavigation.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  sampleIndex = (sampleIndex + Number(button.value) + 3) % 3;
+  samplePosition.textContent = `Sample ${sampleIndex + 1} of 3`;
+});
+
+const sampleLayoutStatus = document.querySelector("#sample-layout-status");
+document.querySelector("#sample-layout").addEventListener("change", (event) => {
+  sampleLayoutStatus.textContent = `${event.target.value} view selected.`;
+});
+
+const exportFields = document.querySelector("#export-fields");
+bindSelectAll(exportFields.querySelector("[data-select-all]"), exportFields.querySelectorAll('input[name="export-field"]'));
+
+for (const [selector, errorSelector] of [["#sample-destination", "#destination-error"], ["#confirm-sample", "#confirm-error"]]) {
+  const control = document.querySelector(selector);
+  const message = document.querySelector(errorSelector);
+  control.addEventListener("change", () => {
+    if (control.validity.valid) control.removeAttribute("aria-invalid");
+    else control.setAttribute("aria-invalid", "true");
+    message.hidden = control.validity.valid;
+  });
+}
+
+const delivery = document.querySelector("#delivery-method");
+delivery.addEventListener("change", () => {
+  delivery.removeAttribute("aria-invalid");
+  for (const option of delivery.querySelectorAll("input[aria-invalid]")) option.removeAttribute("aria-invalid");
+  document.querySelector("#delivery-error").hidden = true;
+});
+
+for (const tabList of document.querySelectorAll(".pt-tabs")) bindTabs(tabList);
+
+const picklists = new Map();
+const picklistForm = document.querySelector("#picklist-form");
+const picklistStatus = document.querySelector("#picklist-status");
+for (const details of picklistForm.querySelectorAll(".pt-picklist")) {
+  picklists.set(details, bindPicklist(details));
+}
+
+picklistForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const formData = new FormData(picklistForm);
+  picklistStatus.textContent = `Topics: ${formData.getAll("topic").join(", ")}. Labels: ${formData.getAll("label").join(", ") || "none"}.`;
+});
+picklistForm.addEventListener("pt-picklist-change", () => { picklistStatus.textContent = ""; });
+document.querySelector("#load-picklist-sample").addEventListener("click", () => {
+  picklists.get(document.querySelector("#topic-picklist")).setSelectedValues(["photos", "checklists", "travel"]);
+  picklists.get(document.querySelector("#label-picklist")).setSelectedValues(["review"]);
+  picklistStatus.textContent = "Sample topics and labels loaded.";
 });

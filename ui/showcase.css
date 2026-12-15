@@ -69,6 +69,7 @@
 .showcase-content { gap: var(--pt-space-6); }
 .showcase-section { scroll-margin-block-start: var(--pt-space-4); }
 .showcase-panel { align-content: start; }
+.showcase-choice-grid { --pt-width-column: 20rem; }
 .showcase-icon { color: var(--pt-accent); }
 
 @media (min-width: 52rem) {
