@@ -6,9 +6,19 @@ The long-term goal is for the owner to describe a utility in natural language an
 
 ## Project status
 
-Shared Design System v0.1 provides design tokens, native control styles, file-selection behavior, and a standalone component showcase. The application shell, utility registry, utilities, and offline installation are future milestones.
+Application Shell v0.1 runs on the Shared Design System v0.1 and includes the utility catalog, hash navigation, theme settings, and a web app manifest. The production catalog is empty until the first utility is registered. Service worker caching and offline readiness are future milestones.
 
-From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1` and open [the component showcase](http://127.0.0.1:8000/ui/showcase.html).
+## Local development
+
+From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1` and open one of these pages.
+
+| Page | URL |
+| --- | --- |
+| Application shell | [http://127.0.0.1:8000/](http://127.0.0.1:8000/) |
+| Development harness | [http://127.0.0.1:8000/dev/](http://127.0.0.1:8000/dev/) |
+| Design System showcase | [http://127.0.0.1:8000/ui/showcase.html](http://127.0.0.1:8000/ui/showcase.html) |
+
+The development harness includes synthetic entries for successful, delayed, and failed utility loads. The shell lives under `app/`, the production registry and future utility modules under `utilities/`, and PWA icons under `assets/`. Shared UI remains under `ui/`. See [Register a utility](ARCHITECTURE.md#register-a-utility) for the module contract and registry format.
 
 ## Documentation
 

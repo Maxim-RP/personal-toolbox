@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Shell development fixtures</title>
+  <link rel="icon" href="../assets/app-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../ui/ui.css">
+  <link rel="stylesheet" href="../app/shell.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body class="shell-page">
+  <header class="shell-header">
+    <div class="pt-container shell-header__inner">
+      <p>Shell development fixtures</p>
+      <nav class="pt-cluster shell-nav" aria-label="Development">
+        <a class="pt-button pt-button--text" href="#/" data-shell-route="catalog">Catalog</a>
+        <a class="pt-button pt-button--text" href="#/settings" data-shell-route="settings">Settings</a>
+        <a class="pt-button pt-button--text" href="../">Exit fixtures</a>
+      </nav>
+    </div>
+  </header>
+  <main class="pt-container pt-stack shell-main" id="app-main">
+    <h1>Shell development fixtures</h1>
+  </main>
+  <p class="shell-announcement" id="app-announcement" role="status" aria-atomic="true"></p>
+</body>
+</html>
