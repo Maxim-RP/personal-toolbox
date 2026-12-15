@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Design System · Personal Toolbox</title>
+  <link rel="icon" href="./icons.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./ui.css">
+  <link rel="stylesheet" href="./showcase.css">
+  <script type="module" src="./showcase.js"></script>
+</head>
+<body>
+  <header class="showcase-header">
+    <div class="pt-container showcase-header__inner">
+      <p class="pt-cluster showcase-brand">
+        <span class="showcase-mark"><svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#toolbox"/></svg></span>
+        Personal Toolbox
+      </p>
+      <div class="pt-cluster showcase-theme">
+        <label for="theme">Theme</label>
+        <select class="pt-control" id="theme" autocomplete="off">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="pt-container">
+    <div class="pt-stack showcase-intro">
+      <p class="showcase-version">Version 0.1</p>
+      <h1>Design system</h1>
+      <p class="pt-measure pt-muted">Shared controls and interaction patterns for Personal Toolbox. Try the examples with a keyboard, mouse, or touch.</p>
+    </div>
+
+    <div class="pt-stack showcase-layout">
+      <nav class="showcase-nav" aria-label="Showcase sections">
+        <a href="#foundations">Foundations</a>
+        <a href="#actions">Actions</a>
+        <a href="#forms">Form controls</a>
+        <a href="#files">Files</a>
+        <a href="#feedback">Feedback</a>
+        <a href="#dialogs">Dialogs</a>
+      </nav>
+
+      <div class="pt-stack showcase-content">
+        <section class="pt-stack showcase-section" id="foundations" aria-labelledby="foundations-title">
+          <h2 id="foundations-title">Foundations</h2>
+          <div class="pt-grid">
+            <article class="pt-card pt-stack showcase-panel">
+              <h3>Typography and layout</h3>
+              <p>System type keeps labels, instructions, and results familiar across devices.</p>
+              <p class="pt-small pt-muted">Cards share a grid that stacks on narrow screens.</p>
+            </article>
+            <article class="pt-card pt-utility-card">
+              <svg class="pt-icon showcase-icon" aria-hidden="true"><use href="./icons.svg#inbox"/></svg>
+              <h3>File preview</h3>
+              <p class="pt-muted">Review the names and sizes of selected files.</p>
+              <div class="pt-cluster"><a href="#files" class="pt-button">View file example</a></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="actions" aria-labelledby="actions-title">
+          <h2 id="actions-title">Actions</h2>
+          <div class="pt-card pt-stack">
+            <div class="pt-cluster">
+              <button class="pt-button pt-button--primary" type="button" id="save-sample">Save sample</button>
+              <button class="pt-button" type="button" id="reset-sample">Reset sample</button>
+              <button class="pt-button pt-button--text" type="button" id="focus-field">Focus text field</button>
+              <button class="pt-button pt-button--destructive" type="button" data-open-dialog>Clear files</button>
+              <button class="pt-button pt-button--icon" type="button" id="dismiss-action" aria-label="Dismiss action feedback">
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#close"/></svg>
+              </button>
+              <button class="pt-button pt-button--primary" type="button" disabled>Unavailable</button>
+            </div>
+            <p class="pt-status" id="action-status" role="status">Choose an action to see its feedback.</p>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="forms" aria-labelledby="forms-title">
+          <h2 id="forms-title">Form controls</h2>
+          <div class="pt-card pt-stack">
+            <div class="pt-grid">
+              <div class="pt-field">
+                <label for="sample-title">Sample title</label>
+                <input class="pt-control" id="sample-title" type="text" placeholder="Morning notes" aria-describedby="title-hint">
+                <p class="pt-small pt-muted" id="title-hint">Use “Focus text field” above to inspect the focus ring.</p>
+              </div>
+              <div class="pt-field">
+                <label for="sample-count">Copies</label>
+                <input class="pt-control" id="sample-count" type="number" min="1" max="12" value="0" required aria-invalid="true" aria-describedby="count-error">
+                <p class="pt-field-error" id="count-error" role="status">Enter a whole number from 1 to 12.</p>
+              </div>
+              <div class="pt-field">
+                <label for="sample-format">Format</label>
+                <select class="pt-control" id="sample-format">
+                  <option>Plain text</option>
+                  <option>Markdown</option>
+                </select>
+              </div>
+              <div class="pt-field">
+                <label for="sample-reference">Sample reference</label>
+                <input class="pt-control" id="sample-reference" type="text" value="DEMO-01" disabled>
+              </div>
+            </div>
+            <div class="pt-grid">
+              <fieldset class="pt-options">
+                <legend>Options</legend>
+                <label class="pt-choice"><input type="checkbox" checked> Include a title</label>
+                <label class="pt-choice"><input type="checkbox" disabled> Include metadata</label>
+              </fieldset>
+              <fieldset class="pt-options">
+                <legend>Sort order</legend>
+                <label class="pt-choice"><input type="radio" name="sort" value="name" checked> By name</label>
+                <label class="pt-choice"><input type="radio" name="sort" value="size"> By size</label>
+              </fieldset>
+              <div class="pt-field">
+                <label for="sample-quality">Preview quality</label>
+                <input class="pt-range" id="sample-quality" type="range" min="0" max="100" value="65" aria-describedby="quality-hint">
+                <p class="pt-small pt-muted" id="quality-hint">Value in percent</p>
+                <output class="pt-small" id="quality-value" for="sample-quality" aria-live="off">65%</output>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="files" aria-labelledby="files-title">
+          <h2 id="files-title">Files</h2>
+          <div class="pt-drop-zone pt-stack" id="file-drop">
+            <div class="pt-cluster">
+              <svg class="pt-icon showcase-icon" aria-hidden="true"><use href="./icons.svg#upload"/></svg>
+              <h3>Drop files here</h3>
+            </div>
+            <div class="pt-field">
+              <label for="file-picker">Or choose files</label>
+              <input class="pt-file-input" id="file-picker" type="file" multiple>
+            </div>
+            <div class="pt-cluster">
+              <button class="pt-button pt-button--text" type="button" id="add-sample">Add sample file</button>
+            </div>
+          </div>
+          <p class="pt-status" id="file-status" role="status"></p>
+          <div class="pt-empty" id="file-empty">
+            <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#inbox"/></svg>
+            <h3>No files selected</h3>
+            <p class="pt-muted">Choose a file or add a sample to preview its details.</p>
+          </div>
+          <ul class="pt-file-list" id="file-list" role="list" aria-label="Selected files" hidden></ul>
+          <template id="file-template">
+            <li class="pt-file-item">
+              <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#file"/></svg>
+              <div class="pt-file-item__details">
+                <p data-file-name></p>
+                <p class="pt-small pt-muted" data-file-size></p>
+              </div>
+              <button class="pt-button pt-button--icon" type="button">
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#close"/></svg>
+              </button>
+            </li>
+          </template>
+          <aside class="pt-privacy" aria-label="File privacy">
+            <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#lock"/></svg>
+            <p><strong>Files stay on this device.</strong> The showcase displays names and sizes in this tab.</p>
+          </aside>
+        </section>
+
+        <section class="pt-stack showcase-section" id="feedback" aria-labelledby="feedback-title">
+          <h2 id="feedback-title">Feedback</h2>
+          <div class="pt-grid">
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Status messages</h3>
+              <p class="pt-status"><strong>Information.</strong> Your preview is ready to review.</p>
+              <p class="pt-status pt-status--success"><strong>Success.</strong> Sample settings saved.</p>
+              <p class="pt-status pt-status--warning"><strong>Warning.</strong> One item needs your review.</p>
+              <p class="pt-status pt-status--error"><strong>Error.</strong> Choose a file to continue.</p>
+            </div>
+            <div class="pt-card pt-stack showcase-panel">
+              <h3>Progress indicators</h3>
+              <div class="pt-field">
+                <label for="sample-progress">Simulated processing</label>
+                <progress class="pt-progress" id="sample-progress" max="100" value="40">40%</progress>
+                <p class="pt-small pt-muted" id="progress-status" role="status">40% complete</p>
+              </div>
+              <div class="pt-field">
+                <label for="loading-progress">Preparing preview…</label>
+                <progress class="pt-progress" id="loading-progress">Preparing preview…</progress>
+              </div>
+              <div class="pt-cluster">
+                <button class="pt-button pt-button--primary" type="button" id="run-progress">Run progress demo</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="dialogs" aria-labelledby="dialogs-title">
+          <h2 id="dialogs-title">Dialogs</h2>
+          <div class="pt-card pt-stack">
+            <p class="pt-measure">A confirmation keeps focus in the dialog while it is open. Press Escape or choose Cancel to close it.</p>
+            <div class="pt-cluster"><button class="pt-button" type="button" data-open-dialog>Open confirmation</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="pt-dialog" id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-description">
+    <form class="pt-stack" method="dialog">
+      <h2 id="clear-title">Clear selected files?</h2>
+      <p id="clear-description">This removes the file entries from the showcase. The original files stay on your device.</p>
+      <div class="pt-cluster">
+        <button class="pt-button" value="cancel" autofocus>Cancel</button>
+        <button class="pt-button pt-button--destructive" value="clear">Clear files</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

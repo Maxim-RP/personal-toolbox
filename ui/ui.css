@@ -1,0 +1,348 @@
+/* Design tokens and theme */
+:root {
+  color-scheme: light dark;
+
+  --pt-background: light-dark(#f5f6f9, #101216);
+  --pt-surface: light-dark(#fff, #191c23);
+  --pt-surface-subtle: light-dark(#edf1f7, #222832);
+  --pt-text: light-dark(#171e2b, #eef2f8);
+  --pt-text-muted: light-dark(#515d70, #b4bfd0);
+  --pt-border: light-dark(#d5dce7, #384153);
+  --pt-control-border: light-dark(#788396, #8591a5);
+  --pt-accent: light-dark(#0759c4, #91bdff);
+  --pt-accent-hover: light-dark(#084aa1, #b6d3ff);
+  --pt-accent-subtle: light-dark(#e9f2ff, #253954);
+  --pt-on-accent: light-dark(#fff, #12223a);
+  --pt-success: light-dark(#16633e, #8ce2b1);
+  --pt-success-subtle: light-dark(#e8f6ee, #1d362b);
+  --pt-warning: light-dark(#755000, #ffdb86);
+  --pt-warning-subtle: light-dark(#fff5da, #3a301e);
+  --pt-error: light-dark(#a92536, #ffadb6);
+  --pt-error-hover: light-dark(#8a1b2a, #ffd0d5);
+  --pt-error-subtle: light-dark(#feedef, #442832);
+  --pt-on-error: light-dark(#fff, #3d1620);
+  --pt-scrim: light-dark(rgb(23 30 43 / 45%), rgb(0 0 0 / 65%));
+  --pt-focus-color: light-dark(#005fcc, #a4caff);
+
+  --pt-font: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --pt-font-small: 0.875rem;
+  --pt-font-body: 1rem;
+  --pt-font-heading: 1.25rem;
+  --pt-font-section: clamp(1.375rem, 1.2rem + 0.65vw, 1.75rem);
+  --pt-font-title: clamp(2rem, 1.55rem + 2.25vw, 3.5rem);
+  --pt-weight-medium: 550;
+  --pt-weight-bold: 700;
+  --pt-leading: 1.5;
+  --pt-leading-heading: 1.15;
+  --pt-heading-tracking: -0.025em;
+
+  --pt-space-1: 0.25rem;
+  --pt-space-2: 0.5rem;
+  --pt-space-3: 0.75rem;
+  --pt-space-4: 1rem;
+  --pt-space-5: 1.5rem;
+  --pt-space-6: 2rem;
+  --pt-space-7: 3rem;
+  --pt-gutter: clamp(var(--pt-space-4), 4vw, var(--pt-space-6));
+
+  --pt-border-width: 1px;
+  --pt-radius-control: 0.625rem;
+  --pt-radius-surface: 1rem;
+  --pt-shadow-dialog: 0 1rem 3rem rgb(0 0 0 / 24%);
+  --pt-control-size: max(44px, 2.75rem);
+  --pt-choice-size: 1.125rem;
+  --pt-icon-size: 1.25rem;
+  --pt-focus-width: 2px;
+  --pt-focus-offset: 3px;
+  --pt-width-content: 72rem;
+  --pt-width-reading: 62ch;
+  --pt-width-panel: 30rem;
+  --pt-width-column: 17rem;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* Base typography and layout */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden]:not([hidden="until-found"]) { display: none; }
+
+body {
+  margin: 0;
+  background: var(--pt-background);
+  color: var(--pt-text);
+  font: var(--pt-font-body) / var(--pt-leading) var(--pt-font);
+  overflow-wrap: anywhere;
+}
+
+:where(h1, h2, h3, h4, h5, h6, p, fieldset) { margin: 0; }
+
+:where(h1, h2, h3, h4, h5, h6) {
+  font-weight: var(--pt-weight-bold);
+  line-height: var(--pt-leading-heading);
+  letter-spacing: var(--pt-heading-tracking);
+}
+
+:where(h1) { font-size: var(--pt-font-title); }
+:where(h2) { font-size: var(--pt-font-section); }
+:where(h3, h4, h5, h6) { font-size: var(--pt-font-heading); }
+:where(a) { color: var(--pt-accent); }
+:where(button, input, select) { font: inherit; }
+
+:focus-visible {
+  outline: var(--pt-focus-width) solid var(--pt-focus-color);
+  outline-offset: var(--pt-focus-offset);
+}
+
+.pt-muted { color: var(--pt-text-muted); }
+.pt-small { font-size: var(--pt-font-small); }
+.pt-measure { max-inline-size: var(--pt-width-reading); }
+
+.pt-container {
+  inline-size: 100%;
+  max-inline-size: var(--pt-width-content);
+  margin-inline: auto;
+  padding-inline: var(--pt-gutter);
+}
+
+.pt-stack { display: grid; gap: var(--pt-space-4); }
+.pt-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pt-space-3); }
+
+.pt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--pt-width-column)), 1fr));
+  gap: var(--pt-space-4);
+}
+
+:where(.pt-stack, .pt-cluster, .pt-grid) > * { min-inline-size: 0; }
+
+.pt-icon {
+  inline-size: var(--pt-icon-size);
+  block-size: var(--pt-icon-size);
+  flex: none;
+}
+
+/* Native buttons and form controls */
+.pt-button,
+.pt-file-input::file-selector-button {
+  border: var(--pt-border-width) solid var(--pt-control-border);
+  border-radius: var(--pt-radius-control);
+  min-block-size: var(--pt-control-size);
+  padding: var(--pt-space-2) var(--pt-space-4);
+  background: var(--pt-surface);
+  color: var(--pt-text);
+  font: inherit;
+  font-weight: var(--pt-weight-medium);
+  cursor: pointer;
+}
+
+.pt-button {
+  display: inline-flex;
+  max-inline-size: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pt-space-2);
+  text-align: center;
+  text-decoration: none;
+}
+
+.pt-button--primary {
+  background: var(--pt-accent);
+  border-color: var(--pt-accent);
+  color: var(--pt-on-accent);
+}
+
+.pt-button--text {
+  background: transparent;
+  border-color: transparent;
+  color: var(--pt-accent);
+}
+
+.pt-button--destructive {
+  background: var(--pt-error);
+  border-color: var(--pt-error);
+  color: var(--pt-on-error);
+}
+
+.pt-button--icon {
+  min-inline-size: var(--pt-control-size);
+  padding-inline: var(--pt-space-2);
+}
+
+@media (hover: hover) {
+  .pt-button:not(:disabled, [aria-disabled="true"]):hover,
+  .pt-file-input:not(:disabled)::file-selector-button:hover {
+    background: var(--pt-surface-subtle);
+  }
+  .pt-button--primary:not(:disabled, [aria-disabled="true"]):hover {
+    background: var(--pt-accent-hover);
+    border-color: var(--pt-accent-hover);
+  }
+  .pt-button--text:not(:disabled, [aria-disabled="true"]):hover {
+    background: var(--pt-accent-subtle);
+  }
+  .pt-button--destructive:not(:disabled, [aria-disabled="true"]):hover {
+    background: var(--pt-error-hover);
+    border-color: var(--pt-error-hover);
+  }
+}
+
+.pt-field {
+  display: grid;
+  align-content: start;
+  gap: var(--pt-space-2);
+  min-inline-size: 0;
+}
+
+.pt-field > label,
+.pt-options > legend { font-weight: var(--pt-weight-medium); }
+
+.pt-control {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--pt-control-size);
+  border: var(--pt-border-width) solid var(--pt-control-border);
+  border-radius: var(--pt-radius-control);
+  padding: var(--pt-space-2) var(--pt-space-3);
+  background: var(--pt-surface);
+  color: var(--pt-text);
+}
+
+.pt-control::placeholder { color: var(--pt-text-muted); opacity: 1; }
+.pt-control[aria-invalid="true"] { border-color: var(--pt-error); }
+.pt-field-error { color: var(--pt-error); font-size: var(--pt-font-small); }
+
+.pt-button:is(:disabled, [aria-disabled="true"]),
+.pt-control:disabled,
+.pt-file-input:disabled::file-selector-button {
+  background: var(--pt-surface-subtle);
+  border-color: var(--pt-border);
+  color: var(--pt-text-muted);
+  cursor: default;
+  opacity: 1;
+}
+
+.pt-options { min-inline-size: 0; border: 0; padding: 0; }
+.pt-options > legend { padding: 0; margin-block-end: var(--pt-space-1); }
+
+.pt-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-space-2);
+  min-block-size: var(--pt-control-size);
+  cursor: pointer;
+}
+
+.pt-choice:has(input:disabled) { color: var(--pt-text-muted); cursor: default; }
+
+.pt-choice input {
+  flex: none;
+  inline-size: var(--pt-choice-size);
+  block-size: var(--pt-choice-size);
+  margin: 0;
+  accent-color: var(--pt-accent);
+  cursor: inherit;
+}
+
+.pt-range {
+  inline-size: 100%;
+  min-block-size: var(--pt-control-size);
+  margin: 0;
+  accent-color: var(--pt-accent);
+}
+
+/* Surfaces and feedback */
+.pt-card,
+.pt-drop-zone,
+.pt-empty,
+.pt-dialog {
+  padding: var(--pt-space-5);
+  border: var(--pt-border-width) solid var(--pt-border);
+  border-radius: var(--pt-radius-surface);
+  background: var(--pt-surface);
+  color: var(--pt-text);
+}
+
+.pt-utility-card { display: flex; flex-direction: column; gap: var(--pt-space-3); }
+.pt-utility-card > .pt-cluster { margin-block-start: auto; }
+
+.pt-drop-zone { border: var(--pt-border-width) dashed var(--pt-control-border); }
+
+.pt-drop-zone[data-dragging] {
+  border-color: var(--pt-accent);
+  outline: var(--pt-focus-width) solid var(--pt-accent);
+  background: var(--pt-accent-subtle);
+}
+
+.pt-file-input { display: block; inline-size: 100%; min-block-size: var(--pt-control-size); }
+.pt-file-input::file-selector-button { margin-inline-end: var(--pt-space-3); }
+
+.pt-file-list {
+  display: grid;
+  gap: var(--pt-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pt-file-item {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-space-3);
+  padding: var(--pt-space-2) var(--pt-space-3);
+  border: var(--pt-border-width) solid var(--pt-border);
+  border-radius: var(--pt-radius-control);
+  background: var(--pt-surface);
+}
+
+.pt-file-item__details { flex: 1; min-inline-size: 0; }
+
+.pt-status,
+.pt-privacy {
+  padding: var(--pt-space-3) var(--pt-space-4);
+  border: var(--pt-border-width) solid var(--pt-border);
+  border-radius: var(--pt-radius-control);
+  background: var(--pt-surface-subtle);
+  color: var(--pt-text);
+}
+
+.pt-status--success { background: var(--pt-success-subtle); color: var(--pt-success); }
+.pt-status--warning { background: var(--pt-warning-subtle); color: var(--pt-warning); }
+.pt-status--error { background: var(--pt-error-subtle); color: var(--pt-error); }
+.pt-status:empty { padding: 0; border: 0; }
+
+.pt-progress { display: block; inline-size: 100%; accent-color: var(--pt-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-progress:indeterminate {
+    appearance: none;
+    border: var(--pt-border-width) solid var(--pt-control-border);
+    border-radius: var(--pt-radius-control);
+    background: var(--pt-surface-subtle);
+  }
+  .pt-progress:indeterminate::-webkit-progress-inner-element { display: none; }
+  .pt-progress:indeterminate::-moz-progress-bar { visibility: hidden; }
+}
+
+.pt-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--pt-space-2);
+  text-align: center;
+  background: var(--pt-surface-subtle);
+}
+
+.pt-dialog {
+  inline-size: min(var(--pt-width-panel), calc(100% - 2 * var(--pt-gutter)));
+  box-shadow: var(--pt-shadow-dialog);
+}
+
+.pt-dialog::backdrop { background: var(--pt-scrim); }
+
+.pt-privacy { display: flex; align-items: start; gap: var(--pt-space-3); }
+
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+  .pt-button--text { border-color: ButtonText; }
+  .pt-drop-zone[data-dragging] { outline-color: Highlight; }
+}
