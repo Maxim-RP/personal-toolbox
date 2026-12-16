@@ -1,0 +1,13 @@
+.validation {
+  padding-block: max(1rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-bottom));
+}
+
+.validation canvas {
+  max-width: 100%;
+  height: auto;
+  border: var(--pt-border-width) solid var(--pt-border);
+}
+
+.validation #outputs {
+  overflow-wrap: anywhere;
+}

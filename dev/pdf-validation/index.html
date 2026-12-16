@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>PDF Tools validation</title>
+  <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./ui.css">
+  <link rel="stylesheet" href="./validation.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <main class="pt-container pt-stack validation">
+    <h1>PDF Tools validation</h1>
+    <p>Use synthetic PDFs only. Files and results stay in this browser.</p>
+    <section class="pt-stack" aria-labelledby="input-heading">
+      <h2 id="input-heading">Input PDFs</h2>
+      <label class="pt-field">Choose synthetic PDFs
+        <input id="files" class="pt-file-input" type="file" accept=".pdf,application/pdf" multiple>
+      </label>
+      <div class="pt-cluster">
+        <label class="pt-field">Synthetic sample
+          <select class="pt-control" id="fixture">
+            <option value="mixed">Shared images, text and vectors</option>
+            <option value="scan">JPEG-heavy PDF</option>
+            <option value="vectors">Text and vector pages</option>
+            <option value="compact">Already compact</option>
+            <option value="malformed">Malformed PDF</option>
+            <option value="encrypted">Encrypted PDF</option>
+            <option value="signed">Digitally signed PDF</option>
+            <option value="active">PDF JavaScript action</option>
+          </select>
+        </label>
+        <button class="pt-button" id="load">Add sample</button>
+        <button class="pt-button" id="clear">Clear</button>
+      </div>
+      <ul class="pt-file-list" id="inputs" role="list"></ul>
+      <button class="pt-button" id="preview">Preview first PDF</button>
+      <div id="thumbnails" class="pt-cluster"></div>
+    </section>
+    <section class="pt-stack" aria-labelledby="output-heading">
+      <h2 id="output-heading">Output</h2>
+      <div class="pt-cluster">
+        <label class="pt-field">Operation
+          <select class="pt-control" id="operation">
+            <option value="compress">Compress first PDF</option>
+            <option value="merge">Merge in input order</option>
+            <option value="extract">Extract first page</option>
+            <option value="rotate">Rotate first page 90°</option>
+            <option value="split">Split first PDF by page</option>
+          </select>
+        </label>
+        <label class="pt-field">Compression
+          <select class="pt-control" id="compression">
+            <option value="images">Downsample and recompress</option>
+            <option value="lossless">Lossless object streams</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label class="pt-field">Maximum image edge (px)
+          <input class="pt-control" id="edge" type="number" value="800" min="64" max="2000" step="1">
+        </label>
+        <label class="pt-field">JPEG quality (%)
+          <input class="pt-control" id="quality" type="number" value="72" min="10" max="100" step="1">
+        </label>
+      </div>
+      <label class="pt-choice"><input type="checkbox" id="gray">Grayscale eligible raster images</label>
+      <div class="pt-cluster">
+        <button class="pt-button pt-button--primary" id="run">Create output</button>
+        <button class="pt-button" id="cancel" disabled>Cancel</button>
+      </div>
+      <p class="pt-status" id="status" role="status">Add a synthetic PDF to begin.</p>
+      <ul class="pt-file-list" id="outputs" role="list"></ul>
+    </section>
+    <section class="pt-stack" aria-labelledby="offline-heading">
+      <h2 id="offline-heading">Offline validation</h2>
+      <button class="pt-button" id="offline">Prepare this harness for offline use</button>
+      <p class="pt-status" id="offline-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
