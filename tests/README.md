@@ -12,6 +12,7 @@ node --test
 | --- | --- |
 | `router.test.mjs` | Catalog, settings, utility and invalid hashes, URL encoding, and round trips. |
 | `image-files.test.mjs` | Format signatures, unsupported and animated files, corruption, per-file size and dimension boundaries, and HEIC/HEIF boxes, brands, tiles, and metadata reads. |
+| `offline.test.mjs` | Release version and hashes, inventory coverage, install icon and manifest references, request boundaries, scope-specific cleanup, and validation of network responses. |
 | `fixtures.mjs` | Synthetic file headers and metadata generated with Node built-ins. |
 
 The unit tests use Node's built-in runner and strict assertions. They exercise header inspection before native decoding and check the published file-count, total input, and retained-result limits. Browser checks cover enforcement of those batch limits and actual decoding, encoding, and download behavior.
@@ -33,9 +34,19 @@ For a reusable browser-native smoke check, open a fresh converter view at `/#/ut
 await (await import(new URL("./tests/browser-smoke.mjs", location.href))).runConverterSmoke()
 ```
 
+### Offline and update regression
+
+With Node.js 24 and an existing Chromium installation, run `node tests/pwa-browser.mjs`. Set `CHROMIUM` to the browser binary if needed. The script starts a temporary local server and Chromium profile, serves root and project paths, and cuts off the server while testing offline behavior. It uses synthetic inputs and release variants. Run `node --test` as well.
+
+When checking another browser, begin in a fresh profile. Verify the Settings state before and after the first page is controlled. Then close the app, disconnect the network, and open the Image Converter hash before ever visiting that utility. Convert, resize, and download a synthetic image. Exercise history, settings persistence, and the showcase while offline.
+
+To check updates manually, serve a higher release at the same origin. Temporarily remove or change a required file and verify the prior release still opens offline. Restore the complete release and verify **Update available** while two app tabs are open, including a converter with a retained result. Confirm that closing one tab leaves the previous release active. Close the remaining app tabs and windows, then reopen. Check the new version and confirm unrelated caches and storage remain available.
+
 ## Manual physical iPhone acceptance
 
 On a physical iPhone in Safari, use a development URL reachable from the device. Use HEIC/HEIF photos of a synthetic test pattern and cover the 12, 24, and 48 MP sizes the device can produce. Include a portrait-oriented image and check the file type and dimensions received by the converter, since the picker can supply a converted copy.
+
+For PWA acceptance, use an HTTPS test or production URL. Follow the [Home Screen installation steps](../README.md#install-and-use-offline), open the icon online, and wait for offline setup. Close the app, enable Airplane Mode with Wi-Fi off, and reopen from the icon. Check standalone display, icon appearance, and control spacing around the safe areas in portrait and landscape. Open Image Converter and the showcase for the first time while offline and verify a saved download. Reconnect for an update, then finish the conversion and close every app instance before reopening. Record the device, iOS version, Safari and installed-window results, and any failures.
 
 1. Select the fixtures through Photos and Files. Check reported dimensions and orientation. Convert to JPEG and PNG, and try WebP when offered.
 2. Save an output to Files and inspect the saved file. Test original resolution and an explicit resize. If the browser reaches a resource limit, check the feedback and retry with resizing.

@@ -7,7 +7,7 @@ Favor browser standards and a small set of moving parts to keep the toolbox port
 - Use semantic HTML, native CSS with custom properties, and vanilla JavaScript with standard ES modules. Prefer browser APIs. Use native Web Components where a reusable element benefits from a defined lifecycle or encapsulation. Use platform conventions without introducing a custom framework.
 - Ship files that a suitable static web host can serve directly, including under a project subpath. The application requires no compilation, build step, backend, or server-side runtime. Existing utilities must remain usable without a subscription. React, Vue, Angular, TypeScript, Tailwind, and other frontend frameworks are outside the stack.
 - Support modern iPhone Safari and modern desktop browsers. Check support for optional browser APIs and provide a clear fallback or explain the unavailable capability. Design for PWA installation on supported browsers and for offline use in ordinary browser tabs as well.
-- Runtime libraries are exceptions. Document the capability gap and get explicit owner approval before adding one. Pin the approved version, host it with the application, and include its license. Keep development-only testing dependencies separate from shipped files and document why they are needed.
+- Maintain zero runtime and development dependencies. Document the capability gap and get explicit owner approval for any exception.
 
 ## Application areas
 
@@ -34,11 +34,11 @@ Cleanup runs before a utility view is replaced and when the browser delivers `pa
 | --- | --- |
 | No hash or `#/` | Category groups from the production registry, or an empty catalog |
 | `#/utilities/<id>` | A registered utility, with loading and recovery states |
-| `#/settings` | Theme preference, app version, and Design System showcase link |
+| `#/settings` | Theme preference, app version, offline status, and Design System showcase link |
 
 Unknown paths and IDs offer a link back to the catalog. Plain fragment links support direct access and browser history without server-side route rewrites. The shell follows System by default, applies explicit theme choices through the Shared UI `data-theme` contract, and saves only `personal-toolbox.theme` in local storage. With blocked storage, theme changes apply for the life of the page.
 
-All app and manifest paths are relative so the application can be served under a static project subpath. The page CSP permits local scripts, styles, icons, and the manifest. Set frame restrictions in the eventual host's response headers. The manifest provides standalone display and app icons. Service worker registration, offline caching, and installability verification are future milestones.
+All app and manifest paths are relative so the application can be served at a static root or project subpath. The manifest provides a scope-relative identity and start URL, standalone display, and local app icons.
 
 ## Register a utility
 
@@ -73,14 +73,29 @@ export function mount(container) {
 
 The independent [development harness](dev/index.html) uses a separate synthetic registry with the real shell. It exercises mounting, lazy loading, cleanup, and a rejected load. The production entry imports only the production registry.
 
+Add the utility module and its local resources to the offline inventory as part of the same change. The registry and inventory are sufficient to add a utility. See [Maintain an offline release](#maintain-an-offline-release).
+
 ## Offline and installation design
 
-Use a web app manifest and a service worker scoped to the application. Serve the app over HTTPS for installation and service worker use, with localhost available for development. Cache versioned application assets, including the files needed to open registered utilities offline. Use the existing cached version while an update is incomplete and indicate offline readiness only once the required files are available.
+`app/offline.js` registers `sw.js` as a module with `updateViaCache: "none"`. Its scope is the directory containing the worker, resolved relative to the application module. Registration requires HTTPS or a trusted loopback origin. The existing CSP allows same-origin worker registration through the standard `worker-src` → `child-src` → `script-src` fallback. The worker's own fetches run in its global context.
 
-After the first successful online setup, the catalog and supported utility workflows should open without a network connection. Application asset caches and user data have separate lifecycles. Replacing cached assets must preserve utility data. Follow the storage and cache boundaries in [Security](SECURITY.md).
+Each release is precached under a name containing the app namespace, full registration scope, version, and release fingerprint. Installation fetches every inventory entry with the HTTP cache bypassed and credentials omitted. It verifies the final URL, status, MIME type, and SHA-256 digest before storing any response. Mixed or stale files during deployment fail validation. A failed install removes its incomplete release cache and the active worker continues serving its release.
 
-## Decisions to make during implementation
+The worker serves exact inventory URLs from its own cache and maps the scope root to the cached `index.html`. For an application entry navigation, query parameters do not affect the cache key. Other requests go through normal browser handling. On a missing cache entry the worker can serve a network response only if it matches the same release digest. This keeps cached HTML and lazy utility modules compatible. User files, downloads, development fixtures, and documentation stay outside the application cache. The browser manages its own copy of the worker module scripts.
+
+Settings reports readiness when the matching active worker controls the page and confirms every asset is present. A first online visit can finish downloading before the page is controlled. Reopen or reload once to complete initial setup. Browser storage can be evicted. If a saved entry page is missing and cannot be retrieved, the worker displays a brief recovery message. Return online and use **Retry offline setup** in Settings to restore the active release's files.
+
+Downloaded updates wait for existing clients to close, including tabs, installed app windows, and the showcase. The active utility stays mounted, with its selected files and generated results. The worker uses neither forced activation nor forced reloading. On activation it removes only older, correctly named releases for the same scope after checking the new cache. Other scopes, origin caches, and utility storage retain their own lifecycle. Follow the storage and cache boundaries in [Security](SECURITY.md).
+
+## Maintain an offline release
+
+1. Add or remove production assets in `assetPaths` in [scripts/offline-release.mjs](scripts/offline-release.mjs). Include every utility's entry, transitive modules, styles, and local resources. Keep registry loaders as literal `import()` calls.
+2. Advance the numeric version in [app/version.js](app/version.js) once for each release that changes production files. For a rollback, ship the restored files under a higher version. Within an unreleased change, keep refreshing the same version while editing.
+3. Keep production text files on LF line endings so local and published bytes match. Run `node scripts/offline-release.mjs --write` to regenerate the checked-in worker. Its fingerprint changes with the production file hashes or worker code, including when a version bump was missed. Serve the committed files directly. The script runs only during maintenance.
+4. Run `node --test` and the relevant [browser checks](tests/README.md). The suite compares the worker to freshly computed metadata and checks references and registered utilities.
+
+Dependency discovery covers the repository's literal ES imports, `new URL(..., import.meta.url)` references, quoted HTML and SVG resource attributes, CSS URLs and imports, and manifest icons. It uses simple source patterns. Computed paths, URLs embedded in arbitrary templates, and new asset-loading conventions require review. Prefer expressing new local resources through an existing literal pattern and extend the check when introducing another pattern.
+
+## Image Converter
 
 Image Converter v0.1 is the first registered utility. It checks image headers before native decode and processes a single decoded image at a time to bound memory use. Result thumbnails use small canvases, which work under the current image CSP. Download links use transient object URLs. See [Image Converter](utilities/image-converter/README.md) for format support and limits.
-
-Choose the static host and its header configuration, and the timing of service worker update activation when those decisions are needed. Document significant decisions here with the rationale and any compatibility impact.

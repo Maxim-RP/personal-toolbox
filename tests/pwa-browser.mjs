@@ -1,0 +1,343 @@
+// Run with Node.js 24 and an existing Chromium binary. No browser package is required.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import { appVersion } from "../app/version.js";
+import { assetPaths } from "../scripts/offline-release.mjs";
+
+const subpath = "/personal-toolbox/";
+const nextVersion = appVersion.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+const type = { css: "text/css", html: "text/html", js: "text/javascript", png: "image/png", svg: "image/svg+xml", webmanifest: "application/manifest+json" };
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const file = (path) => readFile(new URL(`../${path}`, import.meta.url));
+const original = new Map(await Promise.all([...assetPaths, "sw.js", "offline/worker.js", "offline/worker-assets.js"]
+  .map(async (path) => [path, await file(path)])));
+const updated = new Map(original);
+const versionSource = original.get("app/version.js").toString().replace(appVersion, nextVersion);
+updated.set("app/version.js", Buffer.from(versionSource));
+updated.set("sw.js", Buffer.from(original.get("sw.js").toString()
+  .replace(hash(original.get("app/version.js")), hash(versionSource))
+  .replace(`version: "${appVersion}"`, `version: "${nextVersion}"`)
+  .replace(/fingerprint: "[a-f\d]{64}"/, `fingerprint: "${hash(versionSource + "synthetic release")}"`)));
+
+let offline = false;
+let projectFiles = original;
+let malfunction;
+const requests = [];
+const server = createServer(async (request, response) => {
+  const path = new URL(request.url, "http://localhost").pathname;
+  const project = path.startsWith(subpath);
+  const name = (project ? path.slice(subpath.length) : path.slice(1)) || "index.html";
+  requests.push({ path, method: request.method, offline, worker: request.headers["service-worker"] });
+  if (offline) return response.destroy();
+  if (project && malfunction?.name === name) {
+    await malfunction.wait;
+    if (!response.destroyed) response.writeHead(malfunction.status, { "Content-Type": type[name.split(".").at(-1)], "Cache-Control": "no-store" }).end(malfunction.body);
+    return;
+  }
+  const data = (project ? projectFiles : original).get(name);
+  response.writeHead(data ? 200 : 404, {
+    "Content-Type": type[name.split(".").at(-1)] ?? "text/plain",
+    "Cache-Control": "no-store",
+  }).end(data);
+});
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const origin = `http://127.0.0.1:${server.address().port}`;
+const workspace = await mkdtemp(join(tmpdir(), "personal-toolbox-pwa-"));
+const downloads = join(workspace, "downloads");
+await mkdir(downloads);
+const browser = spawn(process.env.CHROMIUM ?? "chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage",
+  "--disable-background-networking", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${workspace}/profile`, "about:blank"],
+{ stdio: ["ignore", "ignore", "pipe"] });
+let browserLog = "";
+browser.stderr.on("data", (chunk) => { browserLog += chunk; });
+browser.on("error", (error) => { browserLog += error.message; });
+
+async function until(check, label, timeout = 15_000) {
+  const deadline = Date.now() + timeout;
+  do {
+    const result = await check();
+    if (result) return result;
+    await delay(50);
+  } while (Date.now() < deadline);
+  throw new Error(`Timed out: ${label}`);
+}
+
+let socket;
+try {
+  const debugURL = await until(() => browserLog.match(/DevTools listening on (ws:\/\/\S+)/)?.[1], "Chromium DevTools");
+  socket = new WebSocket(debugURL);
+  await once(socket, "open");
+  let sequence = 0;
+  const pending = new Map();
+  const pageRequests = [];
+  const browserErrors = [];
+  const workerErrors = [];
+  socket.addEventListener("message", ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.method === "Network.requestWillBeSent") pageRequests.push(message.params.request);
+    if (message.method === "ServiceWorker.workerErrorReported") workerErrors.push(message.params.errorMessage);
+    if (message.method === "Runtime.exceptionThrown") browserErrors.push(message.params.exceptionDetails);
+    if (!message.id) return;
+    const { resolve, reject, timer } = pending.get(message.id) ?? {};
+    pending.delete(message.id);
+    clearTimeout(timer);
+    if (message.error) reject?.(new Error(message.error.message));
+    else resolve?.(message.result);
+  });
+
+  function send(method, params = {}, sessionId) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`DevTools request timed out: ${method}`));
+      }, 30_000);
+      pending.set(id, { resolve, reject, timer });
+      socket.send(JSON.stringify({ id, method, params, sessionId }));
+    });
+  }
+
+  async function tab(browserContextId) {
+    const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    const cdp = (method, params) => send(method, params, sessionId);
+    await Promise.all([cdp("Page.enable"), cdp("Runtime.enable"), cdp("Network.enable"), cdp("ServiceWorker.enable")]);
+    return {
+      cdp,
+      async eval(expression) {
+        const { result, exceptionDetails } = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+        if (exceptionDetails) throw new Error(result.description ?? exceptionDetails.text);
+        return result.value;
+      },
+      async open(path) {
+        const result = await cdp("Page.navigate", { url: origin + path });
+        assert.equal(result.errorText, undefined, path);
+      },
+      close: () => send("Target.closeTarget", { targetId }),
+    };
+  }
+
+  const status = async (page, message) => {
+    try {
+      await until(() => page.eval(`document.querySelector("#app-main [role=status]")?.textContent.includes(${JSON.stringify(message)})`), message);
+    } catch (error) {
+      const actual = await page.eval('document.querySelector("#app-main")?.textContent.trim().slice(0, 500)').catch(() => undefined);
+      console.error({ actual, workerErrors, recentRequests: requests.slice(-15) });
+      throw error;
+    }
+  };
+  const utility = async (page) => {
+    await page.open(`${subpath}#/utilities/image-converter`);
+    await until(() => page.eval('Boolean(document.querySelector("#converter-input"))'), "converter mounted");
+  };
+  const controlled = (page, scope) => page.eval(`navigator.serviceWorker.controller?.scriptURL === ${JSON.stringify(`${origin}${scope}sw.js`)}`);
+  const converterSmoke = (await file("tests/browser-smoke.mjs")).toString().replace("export async function", "async function");
+
+  console.log((await send("Browser.getVersion")).product);
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+  const { browserContextId } = await send("Target.createBrowserContext");
+  const unsupported = await tab(browserContextId);
+  await unsupported.cdp("Page.addScriptToEvaluateOnNewDocument", { source: 'Object.defineProperty(window, "caches", { value: undefined })' });
+  await unsupported.open(`${subpath}#/settings`);
+  await status(unsupported, "Offline support unavailable");
+  await utility(unsupported);
+  await send("Target.disposeBrowserContext", { browserContextId });
+  let releaseFirstFailure;
+  const firstFailure = new Promise((resolve) => { releaseFirstFailure = resolve; });
+  malfunction = { name: "utilities/image-converter/styles.css", status: 404, body: "", wait: firstFailure };
+  const setup = await tab();
+  try {
+    await setup.open(`${subpath}#/settings`);
+    await status(setup, "Preparing offline files");
+    assert.equal(await controlled(setup, subpath), false);
+  } finally {
+    releaseFirstFailure();
+  }
+  await status(setup, "Offline setup failed");
+  assert.equal(await controlled(setup, subpath), false);
+  assert.equal(await setup.eval('document.querySelector("h1").textContent'), "Settings");
+  malfunction = undefined;
+  await setup.eval('[...document.querySelectorAll("button")].find(button => button.textContent === "Retry offline setup").click()');
+  await status(setup, "Reopen this page");
+  assert.equal(await controlled(setup, subpath), false);
+  assert.equal(await setup.eval('(async () => (await navigator.serviceWorker.getRegistration()).scope)()'), origin + subpath);
+  const manifest = await setup.cdp("Page.getAppManifest");
+  assert.equal(manifest.url, `${origin}${subpath}manifest.webmanifest`);
+  assert.deepEqual(manifest.errors, []);
+  console.log("PASS project scope, manifest and CSP, unavailable offline support, missing-asset failure, retry, and first-load control boundary");
+  await setup.close();
+
+  offline = true;
+  const converter = await tab();
+  await utility(converter);
+  assert.equal(await controlled(converter, subpath), true);
+  for (const width of [320, 375, 1200]) {
+    await converter.cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
+    assert.equal(await converter.eval("document.documentElement.scrollWidth <= innerWidth"), true);
+  }
+  assert.match(await converter.eval(`(async () => { ${converterSmoke}\nreturn runConverterSmoke(); })()`), /^Passed/);
+  await converter.eval(`(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 8; canvas.height = 6;
+    canvas.getContext("2d").fillRect(0, 0, 8, 6);
+    const png = await new Promise(resolve => canvas.toBlob(resolve));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([png], "pwa-synthetic.png", { type: "image/png" }));
+    const input = document.querySelector("#converter-input");
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await until(() => converter.eval('document.querySelector("#converter-start").getAttribute("aria-disabled") === "false"'), "synthetic selection");
+  await converter.eval('document.querySelector(\'input[name="converter-format"][value="image/png"]\').click(); document.querySelector("#converter-start").click()');
+  await until(() => converter.eval('Boolean(document.querySelector("#converter-results a[download]"))'), "generated result");
+  assert.equal(await converter.eval('Boolean(document.querySelector("#converter-results canvas"))'), true);
+  await converter.eval('document.querySelector("#converter-results a[download]").click()');
+  await until(async () => (await readdir(downloads)).includes("pwa-synthetic.png"), "file saved to disk");
+  const png = await readFile(join(downloads, "pwa-synthetic.png"));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [8, 6]);
+  const resultURL = await converter.eval('document.querySelector("#converter-results a[download]").href');
+
+  const settings = await tab();
+  await settings.open(`${subpath}#/settings`);
+  await status(settings, "Ready for offline use");
+  await settings.eval('document.querySelector("#app-theme").value = "dark"; document.querySelector("#app-theme").dispatchEvent(new Event("change"))');
+  for (const width of [320, 375, 1200]) {
+    await settings.cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
+    assert.equal(await settings.eval("document.documentElement.scrollWidth <= innerWidth"), true);
+  }
+  await settings.open(subpath);
+  await until(() => settings.eval('document.querySelector("h1.shell-heading")?.textContent === "Utility catalog"'), "offline catalog");
+  await settings.cdp("Page.bringToFront");
+  await settings.eval('document.querySelector(\'a[data-shell-route="settings"]\').click()');
+  await status(settings, "Ready for offline use");
+  await until(() => settings.eval('document.activeElement === document.querySelector("h1")'), "heading focus after Settings navigation");
+  assert.equal(await settings.eval('document.documentElement.dataset.theme'), "dark");
+  await settings.eval('history.back()');
+  await until(() => settings.eval('document.querySelector("h1").textContent === "Utility catalog"'), "history back");
+  await settings.eval('history.forward()');
+  await status(settings, "Ready for offline use");
+  await settings.eval('document.querySelector("#app-theme").value = "system"; document.querySelector("#app-theme").dispatchEvent(new Event("change"))');
+  assert.equal(await settings.eval('document.documentElement.hasAttribute("data-theme")'), false);
+  await settings.eval('document.querySelector("#app-theme").value = "light"; document.querySelector("#app-theme").dispatchEvent(new Event("change"))');
+  await settings.eval('[...document.links].find(link => link.textContent === "Design System showcase").click()');
+  await until(() => settings.eval('document.readyState === "complete" && document.querySelector("h1")?.textContent === "Design system"'), "offline showcase");
+  await settings.eval('document.querySelector("#preview-summary-tab").focus()');
+  await settings.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await until(() => settings.eval('document.activeElement.id === "preview-details-tab"'), "keyboard showcase tabs");
+  await settings.open(`${subpath}#/settings`);
+  await status(settings, "Ready for offline use");
+  assert.equal(await settings.eval('document.documentElement.dataset.theme'), "light");
+  console.log("PASS cold offline deep-link before utility visit, conversion, resize, download, Settings, themes, history, focus, sizes and showcase");
+
+  offline = false;
+  const root = await tab();
+  await root.open("/#/settings");
+  await status(root, "Reopen this page");
+  await root.close();
+  const rootOffline = await tab();
+  offline = true;
+  await rootOffline.open("/#/settings");
+  await status(rootOffline, "Ready for offline use");
+  assert.equal(await controlled(rootOffline, "/"), true);
+  offline = false;
+
+  const currentCache = await settings.eval(`(async () => (await caches.keys()).find(name => name.includes(${JSON.stringify(encodeURIComponent(origin + subpath))})))()`);
+  await settings.eval(`caches.delete(${JSON.stringify(currentCache)})`);
+  await settings.eval('window.dispatchEvent(new Event("pageshow"))');
+  await status(settings, "Offline setup failed");
+  offline = true;
+  const evicted = await tab();
+  await evicted.open(subpath);
+  await until(() => evicted.eval('document.body?.textContent.includes("Personal Toolbox could not load its saved files")'), "cold recovery after eviction");
+  await evicted.close();
+  offline = false;
+  await settings.eval('[...document.querySelectorAll("button")].find(button => button.textContent === "Retry offline setup").click()');
+  await status(settings, "Ready for offline use");
+  await settings.eval(`(async () => {
+    await caches.open("pwa-smoke-unrelated");
+    localStorage.setItem("pwa-smoke-unrelated", "keep");
+    await new Promise((resolve, reject) => {
+      const db = indexedDB.open("pwa-smoke-unrelated", 1);
+      db.onsuccess = () => { db.result.close(); resolve(); };
+      db.onerror = reject;
+    });
+  })()`);
+  const keysBeforeUpdate = await settings.eval('caches.keys()');
+  console.log("PASS root hosting and scope isolation, eviction status and online cache repair");
+
+  let unblock;
+  const stalled = new Promise((resolve) => { unblock = resolve; });
+  try {
+    projectFiles = updated;
+    malfunction = { name: "utilities/image-converter/styles.css", status: 200, body: "/* stale or mixed deployment */", wait: stalled };
+    await settings.eval('void navigator.serviceWorker.getRegistration().then(registration => registration.update()).catch(() => {})');
+    await until(() => settings.eval('(async () => Boolean((await navigator.serviceWorker.getRegistration()).installing))()'), "installing replacement worker");
+    await status(settings, "Ready for offline use");
+    assert.equal(await converter.eval('document.querySelector("#converter-results a[download]").href'), resultURL);
+  } finally {
+    unblock();
+  }
+  await until(() => settings.eval('(async () => !(await navigator.serviceWorker.getRegistration()).installing)()'), "failed replacement worker discarded");
+  assert.equal(await settings.eval('(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))()'), false);
+  assert.deepEqual(await settings.eval('caches.keys()'), keysBeforeUpdate);
+  offline = true;
+  const failedUpdateOffline = await tab();
+  await failedUpdateOffline.open(`${subpath}#/settings`);
+  await status(failedUpdateOffline, "Ready for offline use");
+  assert.match(await failedUpdateOffline.eval('document.querySelector("#app-main").textContent'), new RegExp(`Version ${appVersion.replaceAll(".", "\\.")}`));
+  await failedUpdateOffline.close();
+
+  offline = false;
+  malfunction = undefined;
+  await settings.eval('void navigator.serviceWorker.getRegistration().then(registration => registration.update()).catch(() => {})');
+  await status(settings, "Update available");
+  assert.equal(await converter.eval('document.querySelector("#converter-results a[download]").href'), resultURL);
+  await settings.close();
+  offline = true;
+  const pinned = await tab();
+  await pinned.open(`${subpath}#/settings`);
+  await status(pinned, "Update available");
+  assert.ok((await pinned.eval('document.querySelector("#app-main").textContent')).includes(`Version ${appVersion}`));
+  await pinned.close();
+  await converter.close();
+  await until(() => rootOffline.eval(`(async () => {
+    const registration = await navigator.serviceWorker.getRegistration(${JSON.stringify(subpath)});
+    return registration?.active?.state === "activated" && !registration.waiting && !(await caches.keys()).includes(${JSON.stringify(currentCache)});
+  })()`), "activation after project clients close");
+  const activated = await tab();
+  await activated.open(`${subpath}#/settings`);
+  await status(activated, "Ready for offline use");
+  assert.ok((await activated.eval('document.querySelector("#app-main").textContent')).includes(`Version ${nextVersion}`));
+  const cacheKeys = await activated.eval('caches.keys()');
+  assert.ok(!cacheKeys.includes(currentCache));
+  assert.ok(keysBeforeUpdate.filter((key) => key !== currentCache).every((key) => cacheKeys.includes(key)));
+  assert.deepEqual(await activated.eval('Object.keys(localStorage).sort()'), ["personal-toolbox.theme", "pwa-smoke-unrelated"]);
+  assert.deepEqual(await activated.eval('(async () => (await indexedDB.databases()).map(db => db.name))()'), ["pwa-smoke-unrelated"]);
+  const inventory = await activated.eval(`(async () => {
+    const name = (await caches.keys()).find(name => name.includes(${JSON.stringify(encodeURIComponent(origin + subpath))}));
+    return (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname).sort();
+  })()`);
+  assert.deepEqual(inventory, assetPaths.map((path) => subpath + path).sort());
+  assert.ok(requests.every(({ method }) => method === "GET"));
+  assert.ok(pageRequests.every(({ url }) => url.startsWith(origin + "/") || /^(?:about:blank|blob:|data:)/.test(url)));
+  assert.deepEqual(browserErrors, []);
+  console.log("PASS incomplete and stale update, failed update offline fallback, waiting with multiple clients, session preservation, activation and cleanup, local requests and storage boundaries");
+} finally {
+  socket?.close();
+  if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
+    const closed = once(browser, "exit");
+    browser.kill();
+    await closed;
+  }
+  server.closeAllConnections();
+  server.close();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 5 });
+}
