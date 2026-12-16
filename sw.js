@@ -167,7 +167,7 @@ const assets = [
   ["utilities/image-converter/image-files.js","ddfe074cd80d4763fc5bdc4bf84f2bba7d4c516747ab25e767d8b7f014e8a17b"],
   ["utilities/image-converter/styles.css","7582f107dd6358b12ec9df9ee90f877a6be73849dce0e1ec6ee08a671161c5e3"],
   ["utilities/pdf-tools.js","9425756c08452c84d62227a9f7a1056015072f404a6c6e7585436bbbb4b55aa8"],
-  ["utilities/pdf-tools/edit.js","6c45c1ff777b3410931a2c4c66b712c88edc342754e9c291d5cf1c9751dcabbc"],
+  ["utilities/pdf-tools/edit.js","2001b15b8255bfbcf58cd60a6c065358aee3164a59ffbb515858d7dffe0d775e"],
   ["utilities/pdf-tools/jobs.js","b7145fdd93e7f144d30c26268eda748f96ef9ee8842a34d28e89b1e3b40e8d34"],
   ["utilities/pdf-tools/jpeg.js","6e98f57f8bb0e8fe0346e5ee3b1f4db1e084d386ac1f2aa8b5f4db7071ceedb8"],
   ["utilities/pdf-tools/limits.js","5e8faac9f41062228b4e37da963ca36ba62b8ccd0caf7d1ea0fe56ebdbfe9ff3"],
@@ -366,4 +366,4 @@ const assets = [
   ["dev/pdf-validation/vendor/pdfjs-6.5.438/wasm/openjpeg_nowasm_fallback.js","2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3"],
 ];
 
-startWorker({ version: "0.2.0", fingerprint: "b7443e2658b41308950b7d14c24e873b4636893dc84eb10fee0cec434def387d", assets });
+startWorker({ version: "0.2.0", fingerprint: "9fff02c4c81935bd24db79c1a9f54d281e91fe05c9723fadf12a8b47c86f707c", assets });

@@ -64,7 +64,8 @@ export async function inspect(bytes) {
       throw new Error("This PDF contains actions that PDF Tools cannot process.");
     }
     if (get(dict, "AcroForm") || get(dict, "XFA")) features.add("forms");
-    if (get(dict, "Annots")) features.add("annotations");
+    const annotations = dict.lookup(name("Annots"));
+    if (annotations && (!(annotations instanceof PDFArray) || annotations.size())) features.add("annotations");
     if (get(dict, "Outlines")) features.add("bookmarks");
     if (keyName(get(dict, "Subtype")) === "Link" && (get(dict, "Dest") || get(dict, "A"))) features.add("links");
     if (get(dict, "OCProperties")) features.add("layers");

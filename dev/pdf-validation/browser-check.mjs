@@ -569,9 +569,12 @@ try {
   throw error;
 } finally {
   socket?.close();
-  browser.kill("SIGKILL");
-  await once(browser, "exit").catch(() => {});
+  if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
+    const closed = once(browser, "exit");
+    browser.kill();
+    await closed;
+  }
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
-  await rm(workspace, { recursive: true, force: true });
+  await rm(workspace, { recursive: true, force: true, maxRetries: 5 });
 }
