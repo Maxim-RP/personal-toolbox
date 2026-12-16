@@ -81,4 +81,6 @@ After the first successful online setup, the catalog and supported utility workf
 
 ## Decisions to make during implementation
 
-Choose the first utility, the static host and its header configuration, and the timing of service worker update activation when those decisions are needed. Document significant decisions here with the rationale and any compatibility impact.
+Image Converter v0.1 is the first registered utility. It checks image headers before native decode and processes a single decoded image at a time to bound memory use. Result thumbnails use small canvases, which work under the current image CSP. Download links use transient object URLs. See [Image Converter](utilities/image-converter/README.md) for format support and limits.
+
+Choose the static host and its header configuration, and the timing of service worker update activation when those decisions are needed. Document significant decisions here with the rationale and any compatibility impact.
