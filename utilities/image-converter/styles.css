@@ -1,0 +1,92 @@
+.image-converter .converter-workspace {
+  align-items: start;
+}
+
+.image-converter .pt-drop-zone {
+  padding: var(--pt-space-4);
+}
+
+.image-converter .pt-drop-zone .pt-icon {
+  color: var(--pt-accent);
+}
+
+.image-converter .pt-drop-zone label,
+.image-converter .converter-quality-label label {
+  font-weight: var(--pt-weight-medium);
+}
+
+.image-converter .pt-status:empty {
+  position: absolute;
+}
+
+/* The selected-files list replaces the native input's filename display. */
+.image-converter .pt-file-input {
+  color: transparent;
+}
+
+.image-converter .pt-file-input[aria-disabled="true"]::file-selector-button {
+  background-color: var(--pt-surface-subtle);
+  border-color: var(--pt-border);
+  color: var(--pt-text-muted);
+  cursor: default;
+}
+
+.image-converter .converter-dimensions,
+.image-converter .converter-quality-label {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pt-space-3);
+}
+
+.image-converter .converter-quality-label span {
+  justify-self: end;
+}
+
+.image-converter .converter-quality-label span,
+.image-converter .converter-result-row {
+  font-variant-numeric: tabular-nums;
+}
+
+.image-converter .converter-progress {
+  gap: var(--pt-space-1);
+}
+
+.image-converter .converter-thumbnail {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: clamp(3.5rem, 11vw, 4.5rem);
+  aspect-ratio: 1;
+  border: var(--pt-border-width) solid var(--pt-border);
+  border-radius: var(--pt-radius-control);
+  background: var(--pt-surface-subtle);
+  overflow: hidden;
+}
+
+.image-converter .converter-thumbnail canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  object-fit: contain;
+}
+
+.image-converter .converter-file-row,
+.image-converter .converter-result-row {
+  flex-wrap: wrap;
+}
+
+.image-converter .converter-file-row .pt-file-item__details {
+  flex-basis: min(8rem, 100%);
+}
+
+.image-converter .converter-result-row .pt-file-item__details {
+  flex-basis: min(8rem, 100%);
+}
+
+@media (min-width: 48rem) {
+  .image-converter .converter-workspace {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
