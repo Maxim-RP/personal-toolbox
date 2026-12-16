@@ -59,12 +59,14 @@ export function mount(container) {
           </div>
           <input class="pt-file-input" id="converter-input" type="file" multiple
             accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
-            aria-describedby="converter-input-help">
+            aria-describedby="converter-input-help converter-input-limits">
           <p class="pt-muted pt-small" id="converter-input-help">
-            Drop still JPEG, PNG, or WebP images here. HEIC and HEIF require browser decoding support.
+            Drop still HEIC, HEIF, JPEG, PNG, or WebP images here. HEIC/HEIF decoding depends on your browser.
           </p>
         </div>
-        <p class="pt-muted pt-small">Up to 12 images, 25 MiB per file, 100 MiB total, and 16 megapixels per image.</p>
+        <p class="pt-muted pt-small" id="converter-input-limits">
+          Up to 12 images, 50 MiB per file, and 100 MiB total. Each image can be up to 64 megapixels and 8,192 pixels per side.
+        </p>
         <p class="pt-status" id="converter-selection-status" role="status" aria-atomic="true"></p>
         <ul class="pt-file-list" id="converter-rejected" role="list" aria-label="Images that could not be added" hidden></ul>
         <div class="pt-empty" id="converter-no-files"><p>No images selected</p></div>
@@ -318,7 +320,7 @@ export function mount(container) {
     const { blob, width, height, preview } = image;
     const priorBytes = item.result?.bytes ?? 0;
     if (resultBytes - priorBytes + blob.size > limits.resultBytes) {
-      throw new Error("Results are limited to 64 MiB total. Save and remove earlier images, or resize this image.");
+      throw new Error("Results are limited to 64 MiB total. Save and remove earlier images, or use Resize images to make this output smaller.");
     }
     const filename = outputName(item, items, format.extension);
     const row = element("li", "pt-file-item converter-result-row");
@@ -331,7 +333,9 @@ export function mount(container) {
     const details = element("div", "pt-file-item__details");
     const name = element("strong", "", filename);
     name.dir = "auto";
-    details.append(name,
+    const previous = element("p", "pt-muted pt-small", "Previous conversion result");
+    previous.hidden = true;
+    details.append(name, previous,
       element("p", "pt-muted pt-small", `${format.name} · ${width} × ${height} px`),
       element("p", "pt-muted pt-small",
         `Original ${fileSize(item.file.size)} · Converted ${fileSize(blob.size)} · ${sizeChange(item.file.size, blob.size)}`));
@@ -349,7 +353,7 @@ export function mount(container) {
     resultList.hidden = false;
     get("no-results").hidden = true;
     if (focused) download.focus();
-    item.result = { row, url, bytes: blob.size, preview, name: filename };
+    item.result = { row, url, bytes: blob.size, preview, name: filename, previous };
     resultBytes += blob.size;
   }
 
@@ -361,6 +365,7 @@ export function mount(container) {
     const settings = {
       format,
       quality: format.quality ? quality.valueAsNumber / 100 : undefined,
+      resize: resize.checked,
       maxWidth: resize.checked ? widthInput.valueAsNumber : Infinity,
       maxHeight: resize.checked ? heightInput.valueAsNumber : Infinity,
     };
@@ -392,16 +397,22 @@ export function mount(container) {
         if (image?.preview) image.preview.width = image.preview.height = 0;
         if (runSignal.aborted) break;
         item.error.textContent = error.message;
+        if (item.result) item.result.previous.hidden = false;
         failed++;
       }
       progress.value = converted + failed;
     }
 
     if (signal.aborted) return;
-    const remaining = queue.length - converted - failed;
+    const remaining = queue.slice(converted + failed);
+    for (const item of remaining) {
+      if (item.result) item.result.previous.hidden = false;
+    }
+    const kept = queue.filter((item) => item.result && !item.result.previous.hidden).length;
     const summary = [runSignal.aborted ? "Conversion canceled" : "Conversion complete", `${converted} converted`];
     if (failed) summary.push(`${failed} failed`);
-    if (remaining) summary.push(`${remaining} remaining`);
+    if (remaining.length) summary.push(`${remaining.length} remaining`);
+    if (kept) summary.push(`${kept} previous ${kept === 1 ? "result" : "results"} kept`);
     setStatus(runStatus, `${summary.join(". ")}.`, failed || runSignal.aborted ? "warning" : "success");
     activeRun = undefined;
     refresh();

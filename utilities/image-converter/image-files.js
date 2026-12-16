@@ -1,16 +1,24 @@
 export const limits = {
   files: 12,
-  fileBytes: 25 * 1024 ** 2,
+  fileBytes: 50 * 1024 ** 2,
   batchBytes: 100 * 1024 ** 2,
   resultBytes: 64 * 1024 ** 2,
   side: 8192,
-  pixels: 16_000_000,
+  pixels: 64_000_000,
 };
 
 const jpeg = { name: "JPEG", type: "image/jpeg" };
 const png = { name: "PNG", type: "image/png" };
 const webp = { name: "WebP", type: "image/webp" };
 const heif = { name: "HEIC/HEIF", type: "image/heif" };
+
+// A synthetic 16 × 16 HEIC still. Probe only after a HEIC/HEIF decode fails.
+const heicProbe = "AAAAGGZ0eXBoZWljAAAAAG1pZjFoZWljAAABOm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAA"
+  + "AAAADnBpdG0AAAAAAAEAAAAeaWxvYwAAAABEAAABAAEAAAABAAABWgAAABQAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAA"
+  + "AAABAABodmMxAAAAAL5pcHJwAAAAoGlwY28AAAB0aHZjQwEBYAAAAJAAAAAAAB7wAPz9+PgAAA8DoAABABhAAQwB//8B"
+  + "YAAAAwCQAAADAAADAB6VmAmhAAEAKEIBAQFgAAADAJAAAAMAAAMAHqCIRZZWaryvAWgIAAADAAgAAAMAyECiAAEABkQB"
+  + "wXPQiQAAABRpc3BlAAAAAAAAABAAAAAQAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAAcbWRh"
+  + "dAAAABAoAa8dgPAOCP/DTaNnYbyY";
 
 function invalid() {
   throw new Error("The image is incomplete or corrupt.");
@@ -23,7 +31,7 @@ function animated() {
 export function checkDimensions(width, height) {
   if (!width || !height) invalid();
   if (width > limits.side || height > limits.side || width * height > limits.pixels) {
-    throw new Error("The image exceeds the limit of 16 megapixels or 8,192 pixels per side.");
+    throw new Error("The image exceeds 64 megapixels or 8,192 pixels per side.");
   }
 }
 
@@ -164,46 +172,51 @@ function checkWebp(view) {
   return { ...webp, orientation: exif.orientation, exif, header: header.buffer, end };
 }
 
-function* boxes(view, start, end) {
-  let offset = start;
-  while (offset + 8 <= end) {
-    const kind = tag(view, offset + 4);
-    let length = view.getUint32(offset);
-    let header = 8;
-    if (length === 1) {
-      if (offset + 16 > end || view.getUint32(offset + 8) !== 0) invalid();
-      length = view.getUint32(offset + 12);
-      header = 16;
-    } else if (length === 0) {
-      length = end - offset;
+function heifReader(file, signal) {
+  let buffer;
+  let start;
+
+  async function bytes(offset, length) {
+    signal.throwIfAborted();
+    if (offset + length > file.size) invalid();
+    if (!buffer || offset < start || offset + length > start + buffer.byteLength) {
+      // Read small windows of metadata and skip over compressed image data.
+      buffer = await file.slice(offset, offset + 64 * 1024).arrayBuffer();
+      start = offset;
+      signal.throwIfAborted();
     }
-    const next = offset + length;
-    if (length < header || next > end) invalid();
-    yield { kind, start: offset + header, end: next };
-    offset = next;
+    return new DataView(buffer, offset - start, length);
   }
-  if (offset !== end) invalid();
+
+  async function* boxes(parent, skip = 0) {
+    let offset = parent.start + skip;
+    while (offset + 8 <= parent.end) {
+      const view = await bytes(offset, Math.min(16, parent.end - offset));
+      const kind = tag(view, 4);
+      let length = view.getUint32(0);
+      let header = 8;
+      if (length === 1) {
+        if (view.byteLength < 16 || view.getUint32(8) !== 0) invalid();
+        length = view.getUint32(12);
+        header = 16;
+      } else if (length === 0) {
+        length = parent.end - offset;
+      }
+      const end = offset + length;
+      if (length < header || end > parent.end) invalid();
+      yield { kind, start: offset + header, end };
+      offset = end;
+    }
+    if (offset !== parent.end) invalid();
+  }
+
+  return { bytes, boxes };
 }
 
-function* childBoxes(view, parent, kind, skip = 0) {
-  if (parent.start + skip > parent.end) invalid();
-  for (const box of boxes(view, parent.start + skip, parent.end)) {
-    if (box.kind === kind) yield box;
-  }
-}
-
-function checkHeif(view) {
-  const brands = new Set();
-  const container = { start: 0, end: view.byteLength };
-  for (const box of childBoxes(view, container, "ftyp")) {
-    const length = box.end - box.start;
-    if (brands.size || length < 8 || length > 4096 || length % 4) invalid();
-    brands.add(tag(view, box.start));
-    // The second field is a version, followed by compatible brands.
-    for (let offset = box.start + 8; offset < box.end; offset += 4) {
-      brands.add(tag(view, offset));
-    }
-  }
+function heifFormat(view) {
+  const brands = new Set([tag(view, 0)]);
+  // The second field is a version, followed by compatible brands.
+  for (let offset = 8; offset < view.byteLength; offset += 4) brands.add(tag(view, offset));
   if (brands.has("avif") || brands.has("avis")) {
     throw new Error("AVIF input is unsupported.");
   }
@@ -212,48 +225,93 @@ function checkHeif(view) {
   if (!isHeic && !brands.has("mif1") && !brands.has("mif2")) {
     throw new Error("This container is unsupported. Choose a JPEG, PNG, WebP, or HEIC/HEIF image.");
   }
-  if (!childBoxes(view, container, "moov").next().done) animated();
+  return isHeic ? { ...heif, type: "image/heic" } : heif;
+}
 
-  let hasDimensions = false;
-  for (const meta of childBoxes(view, container, "meta")) {
-    for (const properties of childBoxes(view, meta, "iprp", 4)) {
-      for (const definitions of childBoxes(view, properties, "ipco")) {
-        for (const size of childBoxes(view, definitions, "ispe")) {
+async function checkHeif(file, signal) {
+  const { bytes, boxes } = heifReader(file, signal);
+  let format;
+  let hasImage = false;
+  for await (const box of boxes({ start: 0, end: file.size })) {
+    if (box.kind === "ftyp") {
+      const length = box.end - box.start;
+      if (format || length < 8 || length > 4096 || length % 4) invalid();
+      format = heifFormat(await bytes(box.start, length));
+    }
+    if (box.kind === "moov") animated();
+    if (box.kind !== "meta") continue;
+
+    let hasDimensions = false;
+    const itemTables = new Set();
+    for await (const property of boxes(box, 4)) {
+      const length = property.end - property.start;
+      if (property.kind === "pitm" && length >= 6) itemTables.add("pitm");
+      if (property.kind === "iinf" && length >= 6) itemTables.add("iinf");
+      if (property.kind === "iloc" && length >= 8) itemTables.add("iloc");
+      if (property.kind !== "iprp") continue;
+      for await (const definitions of boxes(property)) {
+        if (definitions.kind !== "ipco") continue;
+        // A tiled image has extents for the composed image and for its tiles.
+        // Auxiliary images may have their own extents as well.
+        for await (const size of boxes(definitions)) {
+          if (size.kind !== "ispe") continue;
           if (size.end - size.start < 12) invalid();
-          checkDimensions(view.getUint32(size.start + 4), view.getUint32(size.start + 8));
+          const view = await bytes(size.start, 12);
+          checkDimensions(view.getUint32(4), view.getUint32(8));
           hasDimensions = true;
         }
       }
     }
+    hasImage ||= hasDimensions && itemTables.size === 3;
   }
-  if (!hasDimensions) invalid();
-  return isHeic ? { ...heif, type: "image/heic" } : heif;
+  if (!format || !hasImage) invalid();
+  return format;
 }
 
 export async function inspectImage(file, signal) {
   if (!file.size) invalid();
-  if (file.size > limits.fileBytes) throw new Error("The file exceeds the 25 MiB per-image limit.");
+  if (file.size > limits.fileBytes) throw new Error("The file exceeds the 50 MiB per-image limit.");
 
-  // Inspect bytes before the native decoder allocates a full-size image.
+  const prefix = new DataView(await file.slice(0, 12).arrayBuffer());
+  signal.throwIfAborted();
+  const size = prefix.byteLength;
+  if (size >= 8 && tag(prefix, 4) === "ftyp") return checkHeif(file, signal);
+  const isJpeg = size >= 2 && prefix.getUint16(0) === 0xffd8;
+  const isPng = size >= 8 && prefix.getUint32(0) === 0x89504e47 && prefix.getUint32(4) === 0x0d0a1a0a;
+  const isWebp = size >= 12 && tag(prefix, 0) === "RIFF" && tag(prefix, 8) === "WEBP";
+  if (!isJpeg && !isPng && !isWebp) {
+    if (size >= 6 && tag(prefix, 0) === "GIF8") {
+      throw new Error("GIF input is unsupported. Choose a still JPEG, PNG, WebP, or HEIC/HEIF image.");
+    }
+    throw new Error("Unsupported image format. Choose a still JPEG, PNG, WebP, or HEIC/HEIF image.");
+  }
+
+  // Scan these formats for dimensions, animation and truncated data before decoding.
   const view = new DataView(await file.arrayBuffer());
   signal.throwIfAborted();
-  const size = view.byteLength;
-  if (size >= 2 && view.getUint16(0) === 0xffd8) {
+  if (isJpeg) {
     checkJpeg(view);
     return jpeg;
   }
-  if (size >= 8 && view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a) {
+  if (isPng) {
     checkPng(view);
     return png;
   }
-  if (size >= 12 && tag(view, 0) === "RIFF" && tag(view, 8) === "WEBP") {
-    return checkWebp(view);
+  return checkWebp(view);
+}
+
+async function heicDecodingUnavailable(signal) {
+  signal.throwIfAborted();
+  try {
+    const bytes = Uint8Array.from(atob(heicProbe), (byte) => byte.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/heic" }));
+    bitmap.close();
+    return false;
+  } catch (error) {
+    // A definite decode failure on a known-good image indicates missing support.
+    // Other errors can reflect memory pressure or browser state.
+    return error.name === "InvalidStateError" || error.name === "NotSupportedError";
   }
-  if (size >= 12 && tag(view, 4) === "ftyp") return checkHeif(view);
-  if (size >= 6 && tag(view, 0) === "GIF8") {
-    throw new Error("GIF input is unsupported. Choose a still JPEG, PNG, WebP, or HEIC/HEIF image.");
-  }
-  throw new Error("Unsupported image format. Choose a still JPEG, PNG, WebP, or HEIC/HEIF image.");
 }
 
 export async function decodeImage(file, format, signal) {
@@ -271,9 +329,13 @@ export async function decodeImage(file, format, signal) {
       imageOrientation: "from-image",
     });
   } catch {
-    throw new Error(format.name === heif.name
-      ? "This HEIC/HEIF image could not be decoded. It may be damaged or use an encoding this browser does not support."
-      : `This ${format.name} image could not be decoded. It may be damaged or unsupported by this browser.`);
+    signal.throwIfAborted();
+    if (format.name === heif.name) {
+      const unavailable = await heicDecodingUnavailable(signal);
+      signal.throwIfAborted();
+      if (unavailable) throw new Error("Native HEIC/HEIF decoding is unavailable in this browser.");
+    }
+    throw new Error(`The browser could not decode this ${format.name} image. The image data may be damaged, the encoding may be unsupported, or available memory may be too low.`);
   }
 
   try {
