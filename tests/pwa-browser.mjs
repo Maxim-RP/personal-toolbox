@@ -12,19 +12,26 @@ import { appVersion } from "../app/version.js";
 import { assetPaths } from "../scripts/offline-release.mjs";
 
 const subpath = "/personal-toolbox/";
-const nextVersion = appVersion.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+const increment = (version) => version.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+const nextVersion = increment(appVersion);
+const evictedVersion = increment(nextVersion);
 const type = { css: "text/css", html: "text/html", js: "text/javascript", png: "image/png", svg: "image/svg+xml", webmanifest: "application/manifest+json" };
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const file = (path) => readFile(new URL(`../${path}`, import.meta.url));
-const original = new Map(await Promise.all([...assetPaths, "sw.js", "offline/worker.js", "offline/worker-assets.js"]
+const original = new Map(await Promise.all([...assetPaths, "sw.js"]
   .map(async (path) => [path, await file(path)])));
-const updated = new Map(original);
-const versionSource = original.get("app/version.js").toString().replace(appVersion, nextVersion);
-updated.set("app/version.js", Buffer.from(versionSource));
-updated.set("sw.js", Buffer.from(original.get("sw.js").toString()
-  .replace(hash(original.get("app/version.js")), hash(versionSource))
-  .replace(`version: "${appVersion}"`, `version: "${nextVersion}"`)
-  .replace(/fingerprint: "[a-f\d]{64}"/, `fingerprint: "${hash(versionSource + "synthetic release")}"`)));
+
+function release(version) {
+  const files = new Map(original);
+  const versionSource = original.get("app/version.js").toString().replace(appVersion, version);
+  const worker = original.get("sw.js").toString()
+    .replace(hash(original.get("app/version.js")), hash(versionSource))
+    .replace(`version: "${appVersion}"`, `version: "${version}"`)
+    .replace(/fingerprint: "[a-f\d]{64}"/, 'fingerprint: ""');
+  files.set("app/version.js", Buffer.from(versionSource));
+  files.set("sw.js", Buffer.from(worker.replace('fingerprint: ""', `fingerprint: "${hash(worker)}"`)));
+  return files;
+}
 
 let offline = false;
 let projectFiles = original;
@@ -139,6 +146,8 @@ try {
     await until(() => page.eval('Boolean(document.querySelector("#converter-input"))'), "converter mounted");
   };
   const controlled = (page, scope) => page.eval(`navigator.serviceWorker.controller?.scriptURL === ${JSON.stringify(`${origin}${scope}sw.js`)}`);
+  const retryOffline = (page) => page.eval('[...document.querySelectorAll("button")].find(button => button.textContent === "Retry offline setup").click()');
+  const updateWorker = (page) => page.eval('(async () => { const registration = await navigator.serviceWorker.getRegistration(); await registration.update(); })()');
   const converterSmoke = (await file("tests/browser-smoke.mjs")).toString().replace("export async function", "async function");
 
   console.log((await send("Browser.getVersion")).product);
@@ -165,7 +174,7 @@ try {
   assert.equal(await controlled(setup, subpath), false);
   assert.equal(await setup.eval('document.querySelector("h1").textContent'), "Settings");
   malfunction = undefined;
-  await setup.eval('[...document.querySelectorAll("button")].find(button => button.textContent === "Retry offline setup").click()');
+  await retryOffline(setup);
   await status(setup, "Reopen this page");
   assert.equal(await controlled(setup, subpath), false);
   assert.equal(await setup.eval('(async () => (await navigator.serviceWorker.getRegistration()).scope)()'), origin + subpath);
@@ -259,7 +268,7 @@ try {
   await until(() => evicted.eval('document.body?.textContent.includes("Personal Toolbox could not load its saved files")'), "cold recovery after eviction");
   await evicted.close();
   offline = false;
-  await settings.eval('[...document.querySelectorAll("button")].find(button => button.textContent === "Retry offline setup").click()');
+  await retryOffline(settings);
   await status(settings, "Ready for offline use");
   await settings.eval(`(async () => {
     await caches.open("pwa-smoke-unrelated");
@@ -273,10 +282,26 @@ try {
   const keysBeforeUpdate = await settings.eval('caches.keys()');
   console.log("PASS root hosting and scope isolation, eviction status and online cache repair");
 
+  // Keep the worker entry byte-for-byte unchanged while changing its former dependency URLs.
+  const mixed = new Map(original);
+  for (const path of ["offline/worker.js", "offline/worker-assets.js"]) {
+    mixed.set(path, Buffer.from('throw new Error("Mixed worker script");\n'));
+  }
+  projectFiles = mixed;
+  malfunction = { name: "utilities/image-converter/styles.css", status: 404, body: "" };
+  const requestStart = requests.length;
+  await updateWorker(settings);
+  const updateRequests = requests.slice(requestStart).filter(({ path }) => path.startsWith(subpath));
+  assert.ok(updateRequests.some(({ path, worker }) => path === subpath + "sw.js" && worker === "script"));
+  assert.ok(updateRequests.every(({ path }) => path === subpath + "sw.js"));
+  assert.deepEqual(await settings.eval('caches.keys()'), keysBeforeUpdate);
+  assert.equal(await settings.eval('(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))()'), false);
+  console.log("PASS unchanged worker ignores independently changed legacy worker modules");
+
   let unblock;
   const stalled = new Promise((resolve) => { unblock = resolve; });
   try {
-    projectFiles = updated;
+    projectFiles = release(nextVersion);
     malfunction = { name: "utilities/image-converter/styles.css", status: 200, body: "/* stale or mixed deployment */", wait: stalled };
     await settings.eval('void navigator.serviceWorker.getRegistration().then(registration => registration.update()).catch(() => {})');
     await until(() => settings.eval('(async () => Boolean((await navigator.serviceWorker.getRegistration()).installing))()'), "installing replacement worker");
@@ -326,6 +351,42 @@ try {
     return (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname).sort();
   })()`);
   assert.deepEqual(inventory, assetPaths.map((path) => subpath + path).sort());
+
+  offline = false;
+  projectFiles = release(evictedVersion);
+  await updateWorker(activated);
+  await status(activated, "Update available");
+  const waitingCache = (await activated.eval('caches.keys()')).find((key) => !cacheKeys.includes(key));
+  assert.ok(waitingCache);
+  assert.equal(await activated.eval(`caches.delete(${JSON.stringify(waitingCache)})`), true);
+  await activated.eval('window.dispatchEvent(new Event("pageshow"))');
+  await status(activated, "Ready for offline use");
+
+  offline = true;
+  await activated.close();
+  await until(() => rootOffline.eval(`(async () => {
+    const registration = await navigator.serviceWorker.getRegistration(${JSON.stringify(subpath)});
+    return registration?.active?.state === "activated" && !registration.waiting;
+  })()`), "activation after waiting cache eviction");
+  assert.deepEqual(await rootOffline.eval('caches.keys()'), cacheKeys);
+  const recovered = await tab();
+  await recovered.open(subpath);
+  await until(() => recovered.eval('document.body?.textContent.includes("Personal Toolbox could not load its saved files")'), "missing activated release reported offline");
+  offline = false;
+  await recovered.open(`${subpath}index.html#/settings`);
+  await status(recovered, "Offline setup failed");
+  assert.ok((await recovered.eval('document.querySelector("#app-main").textContent')).includes(`Version ${evictedVersion}`));
+  await retryOffline(recovered);
+  await status(recovered, "Ready for offline use");
+  assert.ok((await recovered.eval('caches.keys()')).includes(waitingCache));
+  await recovered.close();
+  offline = true;
+  const repaired = await tab();
+  await repaired.open(`${subpath}#/settings`);
+  await status(repaired, "Ready for offline use");
+  assert.ok((await repaired.eval('document.querySelector("#app-main").textContent')).includes(`Version ${evictedVersion}`));
+  console.log("PASS waiting-cache eviction preserves older caches and restores the activated release after reconnecting");
+
   assert.ok(requests.every(({ method }) => method === "GET"));
   assert.ok(pageRequests.every(({ url }) => url.startsWith(origin + "/") || /^(?:about:blank|blob:|data:)/.test(url)));
   assert.deepEqual(browserErrors, []);

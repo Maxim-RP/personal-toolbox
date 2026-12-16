@@ -3,15 +3,18 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { appVersion } from "../app/version.js";
-import { assetForRequest, cachePrefix, fetchAsset, obsoleteCache } from "../offline/worker-assets.js";
+import { assetForRequest, cachePrefix, fetchAsset, obsoleteCache, startWorker } from "../offline/worker-source.js";
 import { assetPaths, inspectInventory, renderWorker } from "../scripts/offline-release.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url));
 
 test("the release worker matches the version and hashes of production files", async () => {
-  const worker = await read("sw.js");
-  assert.equal(worker.toString(), await renderWorker(), "Bump the release version when needed and regenerate sw.js");
+  const worker = (await read("sw.js")).toString();
+  assert.equal(worker, await renderWorker(), "Bump the release version when needed and regenerate sw.js");
   assert.ok(worker.includes(`version: "${appVersion}"`));
+  const [field, fingerprint] = worker.match(/fingerprint: "([a-f\d]{64})"/);
+  assert.equal(createHash("sha256").update(worker.replace(field, 'fingerprint: ""')).digest("hex"), fingerprint);
+  assert.doesNotMatch(worker, /\bimport\s|\b(?:import|importScripts)\s*\(/);
   assert.equal((await read(".nojekyll")).length, 0);
 });
 
@@ -105,4 +108,57 @@ test("a release asset requires fresh transport, the expected response type and e
   await assert.rejects(fetchAsset({ url, sha256 }), /Unexpected response/);
   response = serve(`${body} stale`, "text/html");
   await assert.rejects(fetchAsset({ url, sha256 }), /Release bytes do not match/);
+});
+
+test("an install write failure leaves existing cache contents intact", async (t) => {
+  const scope = "https://example.test/personal-toolbox/";
+  const fingerprint = "a".repeat(64);
+  const cacheName = `${cachePrefix(scope)}${appVersion}:${fingerprint}`;
+  const index = `${scope}index.html`;
+  const stylesheet = `${scope}app/shell.css`;
+  const responses = new Map([[index, new Response("Saved entry page")]]);
+  const handlers = new Map();
+  const writes = [];
+  const cache = {
+    async match(url) { return responses.get(url); },
+    async put(url) {
+      writes.push(url);
+      throw new Error("Synthetic cache write failure");
+    },
+  };
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url, stylesheet);
+    const response = new Response("body {}", { headers: { "content-type": "text/css" } });
+    Object.defineProperty(response, "url", { value: url });
+    return response;
+  });
+  const cacheStorage = {
+    async match(url, options) {
+      assert.equal(options.cacheName, cacheName);
+      return cache.match(url);
+    },
+    async open(name) {
+      assert.equal(name, cacheName);
+      return cache;
+    },
+    async delete() { responses.clear(); },
+  };
+  const globals = { self: { registration: { scope }, addEventListener: handlers.set.bind(handlers) }, caches: cacheStorage };
+  for (const [name, value] of Object.entries(globals)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else delete globalThis[name];
+    });
+  }
+  startWorker({ version: appVersion, fingerprint, assets: [
+    ["index.html", createHash("sha256").update("Saved entry page").digest("hex")],
+    ["app/shell.css", createHash("sha256").update("body {}").digest("hex")],
+  ] });
+  let installation;
+  handlers.get("install")({ waitUntil(promise) { installation = promise; } });
+  await assert.rejects(installation, /Synthetic cache write failure/);
+  assert.deepEqual(writes, [stylesheet]);
+  assert.equal(await responses.get(index).text(), "Saved entry page");
 });
