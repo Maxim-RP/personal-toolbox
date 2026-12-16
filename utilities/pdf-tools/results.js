@@ -28,7 +28,7 @@ function canShare(file) {
   }
 }
 
-export function showResults(list, outputs, { name, inputBytes, features }) {
+export function showResults(list, outputs, { name, inputBytes, features, gray }) {
   const urls = [];
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -64,11 +64,18 @@ export function showResults(list, outputs, { name, inputBytes, features }) {
     const baseline = output.unchanged ? "Original" : "Before compression";
     row.querySelector(".pdf-result-size").textContent =
       `${output.pages} ${output.pages === 1 ? "page" : "pages"} · ${baseline} ${size(output.baseline)} · Output ${size(output.bytes.length)} · ${difference(output.baseline, output.bytes.length)}`;
-    const notes = Object.entries(output.skipped).map(([reason, count]) => `${count} ${reason}`);
+    const { "no image size benefit": noSavings, ...skipped } = output.skipped;
+    const notes = Object.entries(skipped).map(([reason, count]) => `${count} ${reason}`);
     const notice = row.querySelector(".pdf-result-notice");
     const warnings = [];
     if (output.retained) warnings.push(`Kept the ${output.unchanged ? "original PDF" : "edited PDF before compression"} because compression didn’t reduce its size.`);
+    if (noSavings) {
+      warnings.push(noSavings === 1 ? "One image was kept because recompression didn’t make it smaller."
+        : `${noSavings} images were kept because recompression didn’t make them smaller.`);
+    }
     if (notes.length) warnings.push(`Some images were kept. ${notes.join(", ")}.`);
+    if (gray && !output.changedImages) warnings.push("No images were converted to grayscale.");
+    else if (gray && (noSavings || notes.length)) warnings.push("Images kept unchanged may still be in color.");
     notice.textContent = warnings.join(" ");
     notice.hidden = !warnings.length;
     field.value = outputs.length === 1 ? pdfName(name) : pdfName(`${pdfName(name).slice(0, -4)}-${index + 1}`);

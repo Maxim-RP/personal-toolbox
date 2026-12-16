@@ -52,6 +52,13 @@ const instrumentation = `(() => {
       super(url, options);
       window.pdfWorkers.push({ url: String(url), worker: this });
     }
+    postMessage(data, ...transfer) {
+      if (window.holdPdfPreview && data?.previewPage !== undefined) {
+        window.pdfWorkers.find(({ worker }) => worker === this).previewHeld = true;
+        return;
+      }
+      return super.postMessage(data, ...transfer);
+    }
     terminate() {
       const row = window.pdfWorkers.find(({ worker }) => worker === this);
       if (row) row.terminated = true;
@@ -186,6 +193,114 @@ export async function prepareA4Scan(page) {
     output.drawImage(await document.embedJpg(jpeg), { width: 595.28, height: 841.89 });
     window.scan = new File([await document.save({ useObjectStreams: false })], "a4.pdf", { type: "application/pdf" });
   })()`);
+}
+
+export async function testA4Thumbnail(page, wait) {
+  await page.eval(`(async () => {
+    const { PDFDocument } = await import("./dev/pdf-validation/vendor/cantoo-pdf-lib-2.11.1/dist/pdf-lib.esm.min.js");
+    async function rasterPDF(width, filename, broken = false) {
+      const doc = await PDFDocument.create({ updateMetadata: false });
+      const page = doc.addPage([612, 792]);
+      page.drawRectangle({ x: 25, y: 25, width: 420, height: 600 });
+      const data = new Uint8Array(width * width * 3);
+      for (let i = 0; i < data.length; i += 3) data[i] = 192;
+      const dict = { Type: "XObject", Subtype: "Image", Width: width, Height: width, ColorSpace: "DeviceRGB", BitsPerComponent: 8 };
+      const stream = broken ? doc.context.stream(Uint8Array.of(255, 216, 255, 217), { ...dict, Filter: "DCTDecode" })
+        : doc.context.flateStream(data, dict);
+      const ref = page.node.newXObject("Scan", doc.context.register(stream));
+      page.node.addContentStream(doc.context.register(doc.context.flateStream("q 450 0 0 450 30 180 cm " + ref + " Do Q")));
+      return new File([await doc.save({ useObjectStreams: false })], filename, { type: "application/pdf" });
+    }
+    const overLimit = await rasterPDF(2048, "large-flate.pdf");
+    const noSavings = await rasterPDF(8, "small-color.pdf");
+    const broken = await rasterPDF(64, "broken-image.pdf", true);
+    window.smallColor = noSavings;
+    for (const _ of document.querySelectorAll(".pdf-doc")) {
+      document.querySelector('.pdf-doc button[aria-label^="Remove "]').click();
+    }
+    const transfer = new DataTransfer();
+    for (const file of [window.scan, overLimit, noSavings, broken]) transfer.items.add(file);
+    const input = document.getElementById("pdf-input");
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await wait(() => page.eval('document.querySelectorAll(".pdf-doc").length === 4 && document.getElementById("pdf-cancel").hidden'),
+    "A4 thumbnail fixtures added");
+  async function showPages() {
+    await click(page, "#pdf-page-options summary");
+    await page.eval('document.querySelector(".pdf-thumbnail").scrollIntoView()');
+  }
+  async function choosePageDocument(name) {
+    const value = await page.eval(`[...document.getElementById("pdf-page-document").options]
+      .find(option => option.text === ${JSON.stringify(name)}).value`);
+    await select(page, "#pdf-page-document", value);
+    await page.eval('document.querySelector(".pdf-thumbnail").scrollIntoView()');
+  }
+  await select(page, "#pdf-operation", "merge");
+  await select(page, "#pdf-preset", "none");
+  await page.eval("window.holdPdfPreview = true");
+  await showPages();
+  await wait(() => page.eval('window.pdfWorkers.some(({ previewHeld }) => previewHeld)'), "A4 preview reached the bounded retry");
+  assert.equal(await page.eval('getComputedStyle(document.querySelector(".pdf-thumbnail canvas")).visibility'), "hidden");
+  await click(page, "#pdf-page-options summary");
+  await wait(() => page.eval('window.pdfWorkers.some(({ previewHeld, terminated }) => previewHeld && terminated)'), "closed A4 preview worker canceled");
+  await page.eval("window.holdPdfPreview = false");
+  await showPages();
+
+  await wait(() => page.eval('Boolean(document.querySelector(".pdf-thumbnail span[hidden]"))'), "A4 JPEG thumbnail rendered");
+  const pixelCheck = await page.eval(`(() => {
+    const canvas = document.querySelector(".pdf-thumbnail canvas");
+    const { width, height } = canvas;
+    const pixels = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+    let paper = 0;
+    let ink = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r, g, b, a] = pixels.subarray(i, i + 4);
+      if (a === 255 && r > 225 && g > 225 && r - b > 8) paper++;
+      if (a === 255 && r < 180 && g < 180 && b < 190) ink++;
+    }
+    return { width, height, paper, ink };
+  })()`);
+  assert.deepEqual([pixelCheck.width, pixelCheck.height], [136, 192]);
+  assert.equal(await page.eval('getComputedStyle(document.querySelector(".pdf-thumbnail canvas")).visibility'), "visible");
+  assert.ok(pixelCheck.paper > 10_000 && pixelCheck.ink > 2_500,
+    `The thumbnail must contain the scan's warm paper and dark ink: ${JSON.stringify(pixelCheck)}`);
+  await wait(() => page.eval('window.pdfWorkers.every(({ terminated }) => terminated)'), "A4 retry worker cleanup");
+
+  await choosePageDocument("large-flate.pdf");
+  await wait(() => page.eval(`document.querySelector(".pdf-thumbnail span")?.textContent === "Preview unavailable." &&
+    document.querySelector(".pdf-thumbnail canvas").hidden`), "large Flate rejected without a partial thumbnail");
+  await choosePageDocument("broken-image.pdf");
+  await wait(() => page.eval(`document.querySelector(".pdf-thumbnail span")?.textContent === "Preview unavailable." &&
+    document.querySelector(".pdf-thumbnail canvas").hidden`), "image decode failure rejected without a partial thumbnail");
+  await click(page, "#pdf-page-options summary");
+  await click(page, 'button[aria-label="Remove broken-image.pdf"]');
+  await click(page, 'button[aria-label="Remove a4.pdf"]');
+  await click(page, 'button[aria-label="Remove small-color.pdf"]');
+  const [unblocked] = await outputs(page, wait, 1);
+  assert.equal(unblocked.pages.length, 1);
+  assert.equal(unblocked.imageHashes.length, 1);
+
+  await page.eval(`(() => {
+    const input = document.getElementById("pdf-input");
+    const data = new DataTransfer();
+    data.items.add(window.smallColor);
+    input.files = data.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await wait(() => page.eval('document.querySelectorAll(".pdf-doc").length === 2 && document.getElementById("pdf-cancel").hidden'),
+    "color fixture added");
+  await click(page, 'button[aria-label="Remove large-flate.pdf"]');
+  await select(page, "#pdf-preset", "custom");
+  await page.eval('document.getElementById("pdf-gray").checked = true');
+  const [color] = await outputs(page, wait, 1);
+  const original = await page.eval('window.smallColor.arrayBuffer().then(buffer => new Uint8Array(buffer).toBase64())');
+  const { imageHashes } = await describeToolboxPDF(Buffer.from(original, "base64"));
+  assert.deepEqual(color.imageHashes, imageHashes);
+  const notice = await page.eval('document.querySelector(".pdf-result-notice").textContent');
+  assert.match(notice, /recompression didn’t make it smaller/);
+  assert.match(notice, /No images were converted to grayscale/);
+  console.log("PASS A4 preview raster pixels, cancellation, unavailable state, independent export, and grayscale feedback", pixelCheck);
 }
 
 export async function compressA4Scan(page) {

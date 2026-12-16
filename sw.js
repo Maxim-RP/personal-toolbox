@@ -166,16 +166,16 @@ const assets = [
   ["utilities/image-converter/canvas.js","852fddeb7cc5d338bc7ed23ebc8753a266b21941b1dffb29cf8f1342a7286afc"],
   ["utilities/image-converter/image-files.js","ddfe074cd80d4763fc5bdc4bf84f2bba7d4c516747ab25e767d8b7f014e8a17b"],
   ["utilities/image-converter/styles.css","7582f107dd6358b12ec9df9ee90f877a6be73849dce0e1ec6ee08a671161c5e3"],
-  ["utilities/pdf-tools.js","9425756c08452c84d62227a9f7a1056015072f404a6c6e7585436bbbb4b55aa8"],
-  ["utilities/pdf-tools/edit.js","2001b15b8255bfbcf58cd60a6c065358aee3164a59ffbb515858d7dffe0d775e"],
+  ["utilities/pdf-tools.js","d02211d259a5be271c22340ea18ba610b70e7383143f999845ebb8fe90d55779"],
+  ["utilities/pdf-tools/edit.js","8590af620535974511fa5a8034839b141eeea7162c46d44049ae8748615c6298"],
   ["utilities/pdf-tools/jobs.js","b7145fdd93e7f144d30c26268eda748f96ef9ee8842a34d28e89b1e3b40e8d34"],
   ["utilities/pdf-tools/jpeg.js","6e98f57f8bb0e8fe0346e5ee3b1f4db1e084d386ac1f2aa8b5f4db7071ceedb8"],
   ["utilities/pdf-tools/limits.js","5e8faac9f41062228b4e37da963ca36ba62b8ccd0caf7d1ea0fe56ebdbfe9ff3"],
-  ["utilities/pdf-tools/preview.js","0160b5e6a60232b6eac60c34243935ab84eb2888febba4f3af0851f1de580811"],
-  ["utilities/pdf-tools/results.js","612144b27aae50f4dd11932792f857d4492f6e5d5f7addc7c4872441d4f29013"],
-  ["utilities/pdf-tools/styles.css","a09278fe16e0dbdb36521db28aec6a4c6c6e152ad20d181b082cd5889fca219c"],
-  ["utilities/pdf-tools/thumbnails.js","b1ad9a450f8bbbce8e34e1da88fdb7b5162ef51a16cd0924067ac547422c518d"],
-  ["utilities/pdf-tools/worker.js","8184fcc2ffe7381b4cdda548cee1498054aa155d83182a641d8714fa23184d6b"],
+  ["utilities/pdf-tools/preview.js","570c6835b940fee077bc6a9c01af40e073030010993fa962e386c061ff1a5c9c"],
+  ["utilities/pdf-tools/results.js","9b2c5f3ef997636606a409426c4522e1e1876b596542ce49cfd945c642ddce02"],
+  ["utilities/pdf-tools/styles.css","9e1d67e4f9f9dc42316bcae5ec43f6bc25dbb7366f37c86dbca30f5bf9460c8c"],
+  ["utilities/pdf-tools/thumbnails.js","c1d89c44f2144048be2355bae9d90778947ad1a4dc3ff1988f168705dbf89637"],
+  ["utilities/pdf-tools/worker.js","c0019697287604c470588e0f220596d04a646adc6819bd1d8b23c36f8102ab7d"],
   ["utilities/registry.js","debe23774b1093692991022cdccc5f51b3ebec3fe9cdf89f6a44c9ec0367d0e1"],
   ["dev/pdf-validation/vendor/cantoo-pdf-lib-2.11.1/dist/pdf-lib.esm.min.js","ac197f002ca7b6f7789334be108ee13a97928b561eafa774d303d43bb7dd7fd1"],
   ["dev/pdf-validation/vendor/pdfjs-6.5.438/cmaps/78-EUC-H.bcmap","d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874"],
@@ -366,4 +366,4 @@ const assets = [
   ["dev/pdf-validation/vendor/pdfjs-6.5.438/wasm/openjpeg_nowasm_fallback.js","2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3"],
 ];
 
-startWorker({ version: "0.2.0", fingerprint: "9fff02c4c81935bd24db79c1a9f54d281e91fe05c9723fadf12a8b47c86f707c", assets });
+startWorker({ version: "0.2.0", fingerprint: "f36797e8072540df604e2117a83a55d591e06adf09e1f75d19d0e0a9fe6c3475", assets });

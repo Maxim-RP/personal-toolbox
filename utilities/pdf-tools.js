@@ -436,7 +436,7 @@ export function mount(container) {
       jobSignal.throwIfAborted();
       const name = operation === "merge" ? files.length === 1 ? files[0].name : "merged.pdf"
         : operation === "split" ? "page.pdf" : "extracted.pdf";
-      releaseResults = showResults(field("output"), outputs, { name, inputBytes, features });
+      releaseResults = showResults(field("output"), outputs, { name, inputBytes, features, gray: settings.gray });
       field("result").hidden = false;
       field("result-title").focus();
       announce(`Created ${outputs.length === 1 ? "1 PDF" : `${outputs.length} PDFs`}.`, "success");

@@ -10,7 +10,7 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { appVersion } from "../app/version.js";
 import { assetPaths } from "../scripts/offline-release.mjs";
-import { compressA4Scan, prepareA4Scan, testPdfCold, testPdfUI } from "./pdf-browser-smoke.mjs";
+import { compressA4Scan, prepareA4Scan, testA4Thumbnail, testPdfCold, testPdfUI } from "./pdf-browser-smoke.mjs";
 
 const subpath = "/personal-toolbox/";
 const previousDirectory = process.env.PWA_PREVIOUS_DIR;
@@ -536,6 +536,7 @@ try {
     assert.equal((await readFile(join(downloads, name))).subarray(0, 5).toString(), "%PDF-");
   });
   await prepareA4Scan(pdf);
+  await testA4Thumbnail(pdf, until);
   const rendererRss = async () => {
     if (process.platform !== "linux") return 0;
     const { processInfo } = await send("SystemInfo.getProcessInfo");

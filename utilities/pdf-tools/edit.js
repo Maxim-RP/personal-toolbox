@@ -174,13 +174,19 @@ function grayscale(context) {
   context.putImageData(data, 0, 0);
 }
 
-async function replaceImages(document, { edge, quality, gray }) {
+async function replaceImages(document, { edge, quality, gray, thumbnail = false }) {
   const report = { replaced: [], skipped: {} };
   const maskRefs = maskReferences(document);
   const overridden = dictionaries(document.context).some((dict) => colorKeys.some((key) => get(dict, key)));
   const skip = (reason) => { report.skipped[reason] = (report.skipped[reason] ?? 0) + 1; };
-  for (const [ref, stream] of document.context.enumerateIndirectObjects()) {
-    if (!(stream instanceof PDFRawStream) || keyName(get(stream.dict, "Subtype")) !== "Image") continue;
+  const images = document.context.enumerateIndirectObjects().filter(([, stream]) =>
+    stream instanceof PDFRawStream && keyName(get(stream.dict, "Subtype")) === "Image");
+  const candidates = thumbnail ? images.filter(([, { dict }]) =>
+    number(dict, "Width") * number(dict, "Height") > limits.imagePixels) : images;
+  // The preview retry is for a page with one large scan. Leave the PDF.js
+  // raster limit in place for everything else, including inline images.
+  if (thumbnail && candidates.length !== 1) return report;
+  for (const [ref, stream] of candidates) {
     const { dict } = stream;
     if (maskRefs.has(ref) || ["ImageMask", "Mask", "SMask", "SMaskInData", "Matte"].some((key) => get(dict, key))) {
       skip("image or transparency mask");
@@ -228,7 +234,7 @@ async function replaceImages(document, { edge, quality, gray }) {
         skip("browser JPEG encoder output");
         continue;
       }
-      if (jpeg.length >= stream.getContentsSize()) {
+      if (!thumbnail && jpeg.length >= stream.getContentsSize()) {
         skip("no image size benefit");
         continue;
       }
@@ -276,6 +282,19 @@ async function assemble(sources, pages) {
 }
 
 const save = (document, useObjectStreams) => document.save({ useObjectStreams, updateFieldAppearances: false });
+
+export async function preparePagePreview(file, index) {
+  const source = await inspect(new Uint8Array(await file.arrayBuffer()));
+  if (source.features.includes("layers") || get(source.document.catalog, "OutputIntents")) {
+    throw new Error("Cannot safely copy this page for preview.");
+  }
+  const page = await assemble([source], [{ source: 0, index, rotation: 0 }]);
+  const { replaced } = await replaceImages(page, { thumbnail: true, edge: limits.thumbnailEdge * 4, quality: 0.85 });
+  if (!replaced.length) throw new Error("Cannot safely reduce the image for preview.");
+  const bytes = await save(page, true);
+  if (bytes.length > limits.inputBytes) throw new Error("The page preview exceeds the size limit.");
+  return bytes;
+}
 
 export async function exportPDF(files, groups, settings, progress = () => {}) {
   const inputBytes = files.reduce((total, file) => total + file.size, 0);

@@ -38,6 +38,11 @@
 .pdf-tools .pdf-thumbnail canvas {
   max-inline-size: 100%;
   block-size: auto;
+  visibility: hidden;
+}
+
+.pdf-tools .pdf-thumbnail:has(> span[hidden]) canvas {
+  visibility: visible;
 }
 
 .pdf-tools .pdf-thumbnail canvas[hidden] {
