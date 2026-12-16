@@ -8,4 +8,12 @@ export const utilities = [
     icon: "image",
     load: () => import("./image-converter.js"),
   },
+  {
+    id: "pdf-tools",
+    name: "PDF Tools",
+    description: "Merge, arrange and compress PDFs on your device.",
+    category: "Documents",
+    icon: "file",
+    load: () => import("./pdf-tools.js"),
+  },
 ];

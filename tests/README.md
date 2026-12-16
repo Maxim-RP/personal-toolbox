@@ -53,3 +53,19 @@ For PWA acceptance, use an HTTPS test or production URL. Follow the [Home Screen
 1. Select the fixtures through Photos and Files. Check reported dimensions and orientation. Convert to JPEG and PNG, and try WebP when offered.
 2. Save an output to Files and inspect the saved file. Test original resolution and an explicit resize. If the browser reaches a resource limit, check the feedback and retry with resizing.
 3. Exercise touch selection, cancellation, and navigation in portrait and landscape. Record the device, iOS version, delivered file formats, input and output dimensions, and any resource or codec failures. Report physical-device coverage separately from emulated layouts and desktop checks.
+
+
+## PDF Tools regression
+
+Run `node --test` for PDF page sequence, image-stream preservation, extraction, rotation, splitting, retained originals, and protected-document rejection. To validate the existing experimental harness, run `node dev/pdf-validation/browser-check.mjs`.
+
+The PWA browser suite exercises the production catalog route, selected-document and page operations, the warning for forms, lazy previews, compression, generated file sharing through a test double, canceled shares, download fallback, and cleanup. It also recompresses a generated 300 DPI A4 JPEG and reports sampled Linux Chromium renderer RSS. The browser suite checks the current release's cold offline startup.
+
+To exercise the production upgrade from v0.1.2, export commit `cb70158` to a separate directory and run the existing suite from the current checkout. Pass that directory as `PWA_PREVIOUS_DIR`.
+
+```sh
+git archive cb70158 | tar -xf - -C /path/to/previous-release
+PWA_PREVIOUS_DIR=/path/to/previous-release node tests/pwa-browser.mjs
+```
+
+The check uses the previous worker's exact asset hashes, tests a failed install, verifies the waiting update and cache cleanup, then opens PDF Tools for the first time offline. The [iPhone acceptance checklist](../utilities/pdf-tools/README.md#iphone-acceptance) covers physical Safari, the installed PWA, native Save to Files, and device memory.
