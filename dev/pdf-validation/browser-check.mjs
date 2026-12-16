@@ -1,18 +1,63 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, extname, join, relative } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { makeRelease, previewServer } from "./server.mjs";
+import { assetPaths as productionAssets } from "../../scripts/offline-release.mjs";
+import { checkRelease, makeRelease } from "./offline-release.mjs";
 
 const workspace = await mkdtemp(join(tmpdir(), "pdf-validation-browser-"));
-const scope = "/personal-toolbox/dev/pdf-validation/";
-const state = { release: await makeRelease() };
+const project = "/personal-toolbox/";
+const scope = `${project}dev/pdf-validation/`;
+const staticRoot = join(workspace, "personal-toolbox");
+const release = await checkRelease();
+const repo = new URL("../../", import.meta.url);
+const validationFiles = release.assets.map(([path]) => `dev/pdf-validation/${path}`);
+
+// Copy the actual checkout bytes, including both checked-in workers. The server
+// serves files from disk and never generates a worker, shared asset or HTML page.
+await Promise.all([...productionAssets, "sw.js", "dev/pdf-validation/sw.js", ...validationFiles].map(async (path) => {
+  const target = join(staticRoot, path);
+  await mkdir(dirname(target), { recursive: true });
+  await copyFile(new URL(path, repo), target);
+}));
+
+const pagesMime = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webmanifest": "application/manifest+json",
+  ".pfb": "application/x-font-type1",
+  ".ttf": "font/ttf",
+};
+const state = { offline: false, badMime: undefined };
 const requests = [];
-const observerPath = "/validation-observer";
-const server = previewServer(state, { scope, observerPath, onRequest: (request) => requests.push(request.url) });
+const server = createServer(async (request, response) => {
+  requests.push(request.url);
+  if (state.offline) return response.destroy();
+  const url = new URL(request.url, "http://localhost");
+  if (!["GET", "HEAD"].includes(request.method) || !url.pathname.startsWith(project)) {
+    return response.writeHead(404).end();
+  }
+  const subpath = url.pathname.slice(project.length);
+  const target = join(staticRoot, subpath.endsWith("/") || !subpath ? `${subpath}index.html` : subpath);
+  if (relative(staticRoot, target).startsWith("..")) return response.writeHead(404).end();
+  const bytes = await readFile(target).catch(() => undefined);
+  if (!bytes) return response.writeHead(404, { "Cache-Control": "no-store" }).end();
+  const contentType = url.pathname === state.badMime ? "text/html" :
+    pagesMime[extname(target)] ?? "application/octet-stream";
+  response.writeHead(200, {
+    "Content-Type": contentType,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  }).end(request.method === "HEAD" ? undefined : bytes);
+});
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -106,7 +151,7 @@ async function tab() {
     async open(path = scope) {
       const result = await cdp("Page.navigate", { url: origin + path });
       assert.equal(result.errorText, undefined);
-      const ready = path === scope ? "document.getElementById('load')" : "document.title === 'Validation observer'";
+      const ready = path === scope ? "document.getElementById('load')" : "document.getElementById('app-main')";
       await until(() => this.eval(`document.readyState === 'complete' && Boolean(${ready})`), "page navigation");
     },
     click: (id) => cdp("Runtime.evaluate", { expression: `document.getElementById(${JSON.stringify(id)}).click()` }),
@@ -115,7 +160,7 @@ async function tab() {
 }
 
 async function browserScenarios() {
-  const { PDFArray, PDFName, PDFRawStream, decodePDFRawStream } =
+  const { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } =
     await import("./vendor/cantoo-pdf-lib-2.11.1/dist/pdf-lib.esm.min.js");
   const { inspect } = await import("./edit.js");
   const { openPreview } = await import("./preview.js");
@@ -282,6 +327,25 @@ async function browserScenarios() {
     check(/limit exceeded/i.test(error.message), error.message);
   }
 
+  const a4 = await PDFDocument.create({ updateMetadata: false });
+  const a4Width = 2480;
+  const a4Height = 3508;
+  const a4Page = a4.addPage([595.28, 841.89]);
+  const a4Image = a4.context.flateStream(new Uint8Array(a4Width * a4Height).fill(180), {
+    Type: "XObject", Subtype: "Image", Width: a4Width, Height: a4Height,
+    ColorSpace: "DeviceGray", BitsPerComponent: 8,
+  });
+  const a4Ref = a4.context.register(a4Image);
+  const a4Name = a4Page.node.newXObject("Scan", a4Ref);
+  a4Page.node.addContentStream(a4.context.register(a4.context.flateStream(`q 595.28 0 0 841.89 0 0 cm ${a4Name} Do Q`)));
+  const a4Input = await a4.save({ useObjectStreams: false });
+  const a4Output = (await run([a4Input], { edge: 800, gray: true })).outputs[0];
+  same(a4Output.skipped, { "image attributes or pixel limit": 1 }, "300 DPI A4 scan should exceed the source raster limit");
+  same(a4Output.replaced.length, 0, "Over-limit A4 image was replaced");
+  const a4ResultDocument = await inspect(a4Output.bytes);
+  const [[, a4ResultImage]] = images(a4ResultDocument);
+  same(await digest(a4ResultImage.getContents()), await digest(a4Image.getContents()), "Over-limit source raster was changed");
+
   const benchmark = (source, result) => ({ original: source.length, resulting: result.bytes.length,
     candidate: result.candidate, changed: result.replaced.length, skipped: result.skipped });
   return {
@@ -292,6 +356,7 @@ async function browserScenarios() {
       "merge with compression": { original: mixed.length + scan.length, baseline: joined.baseline, resulting: joined.bytes.length },
     },
     rejected,
+    a4Limit: { width: a4Width, height: a4Height, pixels: a4Width * a4Height, result: "source image preserved" },
     inputPreview,
     inspect: { dimensions: mixedResult.replaced, sharedRef: sharedRef.ref, dpi },
     pdfs: { original: mixed.toBase64(), color: mixedResult.bytes.toBase64(), gray: grayResult.bytes.toBase64() },
@@ -307,9 +372,48 @@ try {
   const downloads = join(workspace, "downloads");
   await mkdir(downloads);
   await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+  const production = await tab();
+  const productionWorker = origin + project + "sw.js";
+  const validationWorker = origin + scope + "sw.js";
+  const controller = (page) => page.eval("navigator.serviceWorker.controller?.scriptURL");
+  const registration = (page, url) => page.eval(`navigator.serviceWorker.getRegistration(${JSON.stringify(url)})
+    .then(r => r && ({ scope: r.scope, active: r.active?.state, waiting: r.waiting?.state, installing: r.installing?.state }))`);
+  const expectController = (page, worker, label) => until(async () => await controller(page) === worker, label);
+  const cachedURLs = (page, cacheName) => page.eval(`caches.open(${JSON.stringify(cacheName)})
+    .then(cache => cache.keys()).then(list => list.map(request => request.url))`);
+  const appSettings = `${project}#/settings`;
+  await production.open(appSettings);
+  await until(async () => (await registration(production, origin + project))?.active === "activated",
+    "production worker activated");
+  await production.open(`${project}index.html#/settings`);
+  await expectController(production, productionWorker, "production settings controlled");
+  await until(() => production.eval('document.body.textContent.includes("Ready for offline use")'), "production ready");
+  const [prodCache, ...unrelatedCaches] = await production.eval("caches.keys()");
+  assert.deepEqual(unrelatedCaches, []);
+  const productionURLs = productionAssets.map((path) => origin + project + path);
+  assert.deepEqual(new Set(await cachedURLs(production, prodCache)), new Set(productionURLs));
+
   const page = await tab();
   await page.open();
+  assert.equal(await controller(page), productionWorker, "Expected ancestor control before validation setup.");
+  assert.equal(await page.eval('document.getElementById("offline-status").textContent'), "");
+  assert.match(await page.eval('document.querySelector("main > p").textContent'), /Experimental harness.*synthetic PDFs only/);
   assert.ok(requests.every((path) => !path.includes("/vendor/")), "PDF libraries were requested before opening the validation workflow.");
+  const expectedHeaders = {
+    "vendor/cantoo-pdf-lib-2.11.1/dist/pdf-lib.esm.min.js": "application/javascript",
+    "vendor/pdfjs-6.5.438/legacy/build/pdf.worker.min.mjs": "text/javascript",
+    "vendor/pdfjs-6.5.438/cmaps/78-EUC-H.bcmap": "application/octet-stream",
+    "vendor/pdfjs-6.5.438/standard_fonts/FoxitFixed.pfb": "application/x-font-type1",
+    "vendor/pdfjs-6.5.438/standard_fonts/LiberationSans-Regular.ttf": "font/ttf",
+  };
+  for (const [path, mime] of Object.entries(expectedHeaders)) {
+    const response = await fetch(origin + scope + path, { method: "HEAD" });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type").split(";")[0], mime);
+  }
+  for (const asset of ["ui.css", "chevron.svg", "app-icon.svg"]) {
+    assert.ok(requests.includes(scope + asset), `Missing validation-local request for ${asset}`);
+  }
   const policy = await page.eval('document.querySelector("meta[http-equiv=Content-Security-Policy]").content');
   assert.equal(policy, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'");
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 320, height: 700, deviceScaleFactor: 2, mobile: true });
@@ -348,67 +452,114 @@ try {
   console.log(JSON.stringify({ browser: version.product, ...report }, null, 2));
 
   await page.click("offline");
-  await until(() => page.eval('navigator.serviceWorker.getRegistration().then(r => r?.active?.state === "activated")'),
-    "validation release activation", 40_000).catch(async (error) => {
+  await until(async () => {
+    const worker = await registration(page, origin + scope);
+    return worker?.scope === origin + scope && worker.active === "activated";
+  }, "validation release activation", 40_000).catch(async (error) => {
     console.error(await page.eval('document.getElementById("offline-status").textContent'));
     throw error;
   });
-  const previous = await page.eval("caches.keys()");
-  assert.equal(previous.length, 1);
-  assert.ok(previous[0].includes(encodeURIComponent(origin + scope)));
-  const cached = await page.eval("(async () => (await (await caches.open((await caches.keys())[0])).keys()).map(r => r.url))()");
-  assert.deepEqual(new Set(cached), new Set(state.release.assets.map(([path]) => origin + scope + path)));
+  const cacheName = (build) =>
+    `personal-toolbox:assets:${encodeURIComponent(origin + scope)}:${build.version}:${build.fingerprint}`;
+  const previous = cacheName(release);
+  const validationURLs = release.assets.map(([path]) => origin + scope + path);
+  const assertCacheContents = async (testPage, validationCache) => {
+    assert.deepEqual(new Set(await testPage.eval("caches.keys()")), new Set([prodCache, validationCache]));
+    assert.deepEqual(new Set(await cachedURLs(testPage, prodCache)), new Set(productionURLs));
+    assert.deepEqual(new Set(await cachedURLs(testPage, validationCache)), new Set(validationURLs));
+  };
+  await assertCacheContents(page, previous);
   await page.open();
+  await expectController(page, validationWorker, "validation page controlled by its own worker");
+  assert.equal(await controller(production), productionWorker);
   await until(() => page.eval('document.getElementById("offline-status").textContent.includes("Ready for offline use")'), "offline ready");
-  const altered = "./vendor/pdfjs-6.5.438/legacy/build/pdf.min.mjs?different";
-  assert.equal(await page.eval(`import(${JSON.stringify(altered)}).then(() => true, () => false)`), false);
+
+  const altered = "./limits.js?probe=online";
+  assert.equal(await page.eval(`import(${JSON.stringify(altered)}).then(module => module.limits.imagePixels)`), 4_000_000);
   assert.ok(requests.includes(scope + altered.slice(2)), "The modified asset URL was served from cache.");
 
-  state.release = await makeRelease("0.0.2");
-  state.corrupt = "vendor/pdfjs-6.5.438/legacy/build/pdf.worker.min.mjs";
-  const update = () => page.eval("navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true).catch(() => false)");
-  await update();
-  await until(() => requests.filter((path) => path === scope + state.corrupt).length >= 2, "bad update fetched worker bytes");
-  await until(() => page.eval("navigator.serviceWorker.getRegistration().then(r => !r.installing)"), "bad update rejected");
-  assert.deepEqual(await page.eval("caches.keys()"), previous);
-  state.corrupt = undefined;
-  state.badMime = "vendor/pdfjs-6.5.438/cmaps/78-EUC-H.bcmap";
-  await update();
-  await until(() => requests.filter((path) => path === scope + state.badMime).length >= 3, "bad MIME update fetched CMap");
-  await until(() => page.eval("navigator.serviceWorker.getRegistration().then(r => !r.installing)"), "bad MIME update rejected");
-  assert.deepEqual(await page.eval("caches.keys()"), previous);
+  // Exercise invalid replacements using only staged files. Each update is a
+  // new on-disk worker, and the corrupt asset is restored from the checkout.
+  const nextVersion = release.version.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+  const nextRelease = await makeRelease(nextVersion);
+  const childWorkerPath = join(staticRoot, "dev/pdf-validation/sw.js");
+  await writeFile(childWorkerPath, nextRelease.generated.get("sw.js"));
+  const corrupt = "vendor/pdfjs-6.5.438/legacy/build/pdf.worker.min.mjs";
+  const corruptPath = join(staticRoot, "dev/pdf-validation", corrupt);
+  await writeFile(corruptPath, "Invalid release bytes");
+  const countRequests = (path) => requests.filter((request) => request === path).length;
+  const update = () => page.eval(`navigator.serviceWorker.getRegistration(${JSON.stringify(origin + scope)})
+    .then(r => r.update()).then(() => true).catch(() => false)`);
+  const assertRejected = async (path, label) => {
+    const count = countRequests(path);
+    await update();
+    await until(() => countRequests(path) > count, `${label} asset fetched`);
+    await until(async () => !(await registration(page, origin + scope))?.installing, `${label} rejected`);
+    await assertCacheContents(page, previous);
+  };
+  await assertRejected(scope + corrupt, "byte mismatch");
+  await copyFile(new URL(`dev/pdf-validation/${corrupt}`, repo), corruptPath);
+  state.badMime = scope + "vendor/pdfjs-6.5.438/cmaps/78-EUC-H.bcmap";
+  await assertRejected(state.badMime, "MIME mismatch");
   state.badMime = undefined;
+
+  // Also exercise a host that serves the font binaries with the generic MIME type.
+  pagesMime[".pfb"] = pagesMime[".ttf"] = "application/octet-stream";
   await update();
-  await until(() => page.eval("navigator.serviceWorker.getRegistration().then(r => r.waiting?.state === 'installed')"), "valid update waiting", 40_000);
-  const offlinePage = await tab();
-  await offlinePage.open(observerPath);
-  const unrelated = "personal-toolbox:assets:other-validation-scope:0.0.1:" + "1".repeat(64);
-  await offlinePage.eval(`caches.open(${JSON.stringify(unrelated)}).then(() => true)`);
+  await until(async () => (await registration(page, origin + scope))?.waiting === "installed", "valid update waiting", 40_000);
+  assert.equal(await controller(production), productionWorker);
   await page.close();
   await until(async () => {
-    const keys = await offlinePage.eval("caches.keys()");
-    return keys.length === 2 && keys.includes(unrelated) && keys.some((key) => key.includes(":0.0.2:"));
-  }, "activation after prior client closed");
+    const keys = await production.eval("caches.keys()");
+    return keys.length === 2 && keys.includes(prodCache) && keys.includes(cacheName(nextRelease));
+  }, "validation activation after its client closes, with production still open");
+  await assertCacheContents(production, cacheName(nextRelease));
+
+  const offlineDownloads = join(workspace, "offline-downloads");
+  await mkdir(offlineDownloads);
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: offlineDownloads });
   state.offline = true;
+  const offlinePage = await tab();
   await offlinePage.open();
+  await expectController(offlinePage, validationWorker, "validation cold offline controller");
+  await until(() => offlinePage.eval('document.getElementById("offline-status").textContent.includes("Ready for offline use")'), "cold offline ready");
+  assert.equal(await offlinePage.eval('import("./limits.js?probe=offline").then(() => true, () => false)'), false,
+    "The validation worker must not map query strings on subresources to cached URLs.");
   await offlinePage.click("load");
   await until(() => offlinePage.eval('document.getElementById("inputs").textContent.includes("mixed.pdf")'), "offline fixture");
   await offlinePage.click("preview");
   await until(() => offlinePage.eval('document.getElementById("status").textContent.includes("Rendered 2")'), "offline render");
   await offlinePage.click("run");
   await until(() => offlinePage.eval('Boolean(document.querySelector("#outputs a[href^=blob]"))'), "offline export");
+  await offlinePage.eval('document.querySelector("#outputs a").click()');
+  const offlineDownload = await until(async () => (await readdir(offlineDownloads)).find((path) => path.endsWith(".pdf")),
+    "offline PDF saved");
+  assert.equal((await readFile(join(offlineDownloads, offlineDownload))).subarray(0, 5).toString(), "%PDF-");
+  const productionOffline = await tab();
+  await productionOffline.open(`${project}#/utilities/image-converter`);
+  await expectController(productionOffline, productionWorker, "production cold offline controller");
+  await until(() => productionOffline.eval('document.querySelector("#converter-input") !== null'), "offline Image Converter");
+  await productionOffline.open(`${project}#/`);
+  await until(() => productionOffline.eval('document.querySelector("main h1")?.textContent === "Utility catalog"'),
+    "offline production catalog");
+  assert.equal(await productionOffline.eval('document.querySelector("main").textContent.includes("PDF Tools")'), false);
+  await assertCacheContents(productionOffline, cacheName(nextRelease));
+  assert.equal(await controller(offlinePage), validationWorker);
+  await productionOffline.close();
   await offlinePage.close();
+  await production.close();
 
   await Promise.all(attachmentTasks);
   assert.ok(workerTypes.has("worker"), "Worker requests were not observed.");
-  assert.deepEqual(network.filter((url) => !url.startsWith(origin + scope) && !url.startsWith("blob:") && url !== "about:blank" && url !== origin + observerPath), []);
+  assert.deepEqual(network.filter((url) => !url.startsWith(origin + project) && !url.startsWith("blob:") && url !== "about:blank"), []);
   assert.deepEqual(violations, []);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({
     CSP: "unchanged, zero security log violations", externalRequests: 0, descendantTargets: [...workerTypes],
-    offline: "exact precache set, query miss, SHA-256 rejection, MIME rejection, waiting update, offline reopen/render/export",
-    sizes: { runtimeBytes: state.release.runtimeBytes, vendorBytes: state.release.vendorBytes,
-      extraNoticeAndSourceBytes: state.release.noticeBytes, precachedAssets: state.release.assets.length },
+    offline: "exact precache sets, query miss, SHA-256 rejection, MIME rejection, waiting update, cold PDF and app startup, render, export and download",
+    scopes: [project, scope],
+    sizes: { runtimeBytes: release.runtimeBytes, vendorBytes: release.vendorBytes,
+      extraNoticeAndSourceBytes: release.noticeBytes, precachedAssets: release.assets.length },
     ui: "320 and 375 CSS pixels, cancel, thumbnails, PDF downloaded, clear and revoke",
   }, null, 2));
 } catch (error) {

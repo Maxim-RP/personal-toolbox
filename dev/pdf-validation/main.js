@@ -197,9 +197,14 @@ field("run").addEventListener("click", () => action("Processing PDFs…", async 
 }));
 
 const workerUrl = new URL("./sw.js", import.meta.url);
+const offlineScope = new URL("./", workerUrl).href;
 const offlineStatus = field("offline-status");
 async function showOffline() {
-  const registration = await navigator.serviceWorker.getRegistration();
+  const registration = await navigator.serviceWorker.getRegistration(offlineScope);
+  if (registration?.scope !== offlineScope) {
+    offlineStatus.textContent = "";
+    return;
+  }
   const controller = navigator.serviceWorker.controller;
   if (!controller || controller.scriptURL !== workerUrl.href) {
     offlineStatus.textContent = registration ? "Once setup finishes, close and reopen this page." : "";
@@ -219,7 +224,7 @@ async function showOffline() {
 }
 field("offline").addEventListener("click", async () => {
   try {
-    const registration = await navigator.serviceWorker.register(workerUrl, { type: "module", updateViaCache: "none" });
+    const registration = await navigator.serviceWorker.register(workerUrl, { scope: offlineScope, type: "module", updateViaCache: "none" });
     offlineStatus.textContent = registration.waiting
       ? "Update waiting. Close all harness tabs, then reopen."
       : "Preparing offline assets. Close and reopen this page when setup finishes.";

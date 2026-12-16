@@ -4,15 +4,15 @@ This harness exercises the two owner-approved browser builds against synthetic P
 
 ## Run the harness
 
-Open the owner-only Cloud HTTPS preview in iPhone Safari, using the account that owns the environment. The preview root opens the harness at `/dev/pdf-validation/`. The server runs while the Cloud environment is active.
+After the owner merges and the existing GitHub Pages publication completes, open the [experimental PDF Tools validation harness](https://maxim-rp.github.io/personal-toolbox/dev/pdf-validation/) directly in Safari. The harness is intended for synthetic PDFs only and is outside the production catalog.
 
-To run the branch locally, use the repository's existing Node.js 24 runtime.
+For local testing with the Pages-style project path, serve the repository's parent directory with any static file server. For a checkout named `personal-toolbox`, run this from its root.
 
 ```sh
-node dev/pdf-validation/server.mjs
+python3 -m http.server 3000 --bind 127.0.0.1 --directory ..
 ```
 
-Open `http://localhost:3000/dev/pdf-validation/` on the same computer. Loopback HTTP is suitable for the local service worker check. For a phone on the same LAN, use HTTPS with a certificate whose hostname matches the computer and whose issuing CA is already trusted on that phone. Give the harness the certificate and key through `PDF_VALIDATION_CERT` and `PDF_VALIDATION_KEY`, then open `https://<computer-hostname>:3000/dev/pdf-validation/`. Keep generated certificates and keys outside the checkout. The Cloud preview provides HTTPS without this local setup.
+Open `http://127.0.0.1:3000/personal-toolbox/dev/pdf-validation/` on the same computer. Loopback HTTP supports service worker testing. For a separate physical device, use the Pages HTTPS URL once published or a trusted LAN HTTPS static host. The committed HTML, shared assets and worker are sufficient for both paths.
 
 The file picker accepts local synthetic PDFs. **Add sample** generates the selected sample in a worker. For a combined workflow, add two samples, select **Merge in input order**, and choose image compression. The **Output** section reports source or edited baseline bytes, resulting bytes, and skipped image objects. Every result has its own tap-to-download link.
 
@@ -56,20 +56,24 @@ A general DPI control would require tracing graphics state through every content
 | Cantoo pdf-lib 2.11.1 prebuilt ES module | 1 | 614,304 |
 | Total runtime dependencies | 187 | **4,890,567** |
 
-The harness uses the exact published artifacts. [Upstream checksums](vendor/upstream.json) record the registry archive SHA-512 integrities and all copied file SHA-256 digests and sizes. The server verifies the artifacts on startup. [Supplementary checksums](vendor/notices/checksums.json) cover the separately retained notices and the Liberation font source archive. The exact upstream files including license texts total 4,946,547 bytes, and the supplemental notice and font-source files total 2,943,978 bytes excluding their checksum manifest. The harness has no package installation or build step.
+The harness uses the exact published artifacts. [Upstream checksums](vendor/upstream.json) record the registry archive SHA-512 integrities and all copied file SHA-256 digests and sizes. The offline maintenance check verifies the artifacts and the checked-in worker. The worker verifies every cached response against the release inventory. [Supplementary checksums](vendor/notices/checksums.json) cover the separately retained notices and the Liberation font source archive. The exact upstream files including license texts total 4,946,547 bytes, and the supplemental notice and font-source files total 2,943,978 bytes excluding their checksum manifest. The harness has no package installation or build step.
 
 - PDF.js is Apache-2.0. Its legacy builds include MIT-licensed core-js 3.51.0. The distributed CMap, Foxit font, OpenJPEG and JBIG2 notices travel with the exact package assets. Liberation Sans 1.07.4 is GPLv2 with the Liberation font exception. Its corresponding source archive is included in `vendor/notices/` and stays outside the runtime cache.
 - Cantoo pdf-lib and its embedded Standard Fonts and UPNG components include their MIT license texts. The prebuilt bundle contains culori 4.0.2, fflate 0.8.3, html-entities 2.4.0, node-html-better-parser 1.5.9, and tslib 2.8.1. The accompanying MIT and 0BSD notices were checked against the bundled sources and their published license texts. Source maps were used for this review and excluded from the runtime.
 - PDF.js 6.5.438 is past upstream's fixed releases for GHSA-wgrm-67xf-hhpq and GHSA-hq66-cqwq-w95j. Review both pinned libraries and embedded components again before release or any repin. Vendoring and a worker limit supply-chain drift and main-thread hangs. They do not prove safety for arbitrary hostile input.
 - The harness loads both libraries on demand. Only the canvas display API is wired. The viewer, scripting manager, annotation UI, XFA, WebGPU, native image-decoder delegation and WebAssembly are disabled or omitted. File bytes reach workers by message, and PDF.js requests fixed local assets and built-in CMap/font names. No CSP exception was needed on Chromium. The shell's meta CSP covers the document. GitHub Pages does not supply worker response CSP headers, so the absence of external requests also depends on the worker code and its fixed resource configuration.
-- The harness generates a scope-local worker from the repository's real worker source, extending its MIME table for `.mjs`, `.bcmap`, `.pfb`, and `.ttf`. Exactly versioned URLs and SHA-256 digests cover 200 harness assets, including app code. Tests verify a query-string cache miss, a corrupt vendor byte rejection, a wrong MIME rejection, preservation of the active release, a waiting update, activation after all harness clients close, preservation of another scope's cache, and offline render and export.
+- The checked-in `sw.js` reuses the repository worker source and includes 200 assets with exact relative URLs and SHA-256 digests. Both the registration and generated worker enforce the validation directory scope. The cache name incorporates the full scope URL. CSS, chevron and icon are reproducible copies of the shared assets inside that directory, so cold offline use does not depend on the production cache.
+- GitHub documents MIME mappings derived from mime-db. The browser test serves the committed files at the Pages-style subpath with the mapped JavaScript, Type 1 and TrueType media types, and `application/octet-stream` for the unmapped CMaps. It also checks generic binary MIME responses for fonts as a fallback. Live response headers for the validation URL are pending publication. [GitHub Pages MIME types](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#mime-types-on-github-pages) · [mime-db](https://github.com/jshttp/mime-db/blob/master/db.json)
+- Chromium verified online preview and download, PDF edits and compression, exact cache membership for both apps, a query-string cache miss, rejection of corrupt bytes and wrong MIME, and an update that waited for validation tabs while production remained open. With the server disconnected, both the harness and production started cold from their respective caches. The PDF preview, compression, and local download completed offline, and the Image Converter was available from the production scope.
 - A production integration would need explicit transitive vendor inventory entries, extension-specific MIME checks on Pages, and binary-aware handling in the release script. The production scanner currently follows literal references and will not discover PDF.js's computed CMap, font, and decoder URLs by itself. Use a reviewed vendor manifest with exact approved paths. Leave tooling, licenses and font sources outside the precache.
 
 Sources for the security and license review include [PDF.js advisories](https://github.com/mozilla/pdf.js/security/advisories), [PDF.js font provenance](https://github.com/mozilla/pdf.js/tree/v6.5.438/external/standard_fonts), [Cantoo npm distribution](https://www.npmjs.com/package/@cantoo/pdf-lib/v/2.11.1) and [Debian Liberation source archive](https://deb.debian.org/debian/pool/main/f/fonts-liberation/).
 
 ## Limits and iPhone acceptance
 
-The harness caps jobs at 8 input files, 24 MiB of selected input, 60 pages per job, 4 megapixels per decoded image, and 24 MiB of retained output. A 4 MP RGBA surface alone can consume about 16 MB. Parser state and temporary copies add to the peak. Preview renders up to eight 192 px thumbnails sequentially. The 30-second deadline and Cancel terminate workers, and Clear releases the thumbnails, inputs, and download URLs. The parser can expand compressed PDF structures before application limits apply. These limits need device measurements before production.
+The harness caps jobs at 8 input files, 24 MiB of selected input, 60 pages per job, 4 megapixels per decoded image, and 24 MiB of retained output. A 4 MP RGBA surface alone can consume about 16 MB. Parser state and temporary copies add to the peak. Preview renders up to eight 192 px thumbnails sequentially. The 30-second deadline and Cancel terminate workers, and Clear releases the thumbnails, inputs, and download URLs. The parser can expand compressed PDF structures before application limits apply. Production memory limits are deferred until physical-device measurements.
+
+The 4,000,000-pixel limit applies to the **source raster** before decoding. A full-page 300 DPI A4 scan is about 2,480 × 3,508 pixels (8.7 megapixels). The harness skips image compression and grayscale for that raster and preserves its embedded bytes. Lowering the maximum output edge has no effect on eligibility. PDF.js uses the same pixel ceiling for thumbnail rendering, so a thumbnail may omit the oversized scan while retaining other page content. The browser regression verifies that a synthetic 300 DPI A4 raster remains byte-for-byte intact after export.
 
 The validation UI uses fixed page operations. Catalog integration and production handling of forms, bookmarks, tags, attachments, layers, and internal destinations remain for review. Structural rewriting does not promise to retain these features across merge, extraction, or split. The preflight also rejects some benign action destinations and empty signature fields as a conservative validation choice. Color fidelity for specialized profiles and validation of the legacy decoder fallback assets on Safari are unverified.
 
@@ -77,7 +81,19 @@ The validation UI uses fixed page operations. Catalog integration and production
 - Add the mixed sample. Preview both thumbnails and check that the second page is rotated. Export in color and grayscale, and save both to Files. Open the saved PDFs, select the two text lines, and confirm the vector marks are blue in grayscale mode.
 - Add the JPEG sample and merge with image compression. Try split, extraction and rotation. Verify the per-result downloads and compare sizes. For the compact sample, select Lossless and check that the original is retained.
 - Try each rejection sample, cancel a job, clear its results, then immediately run another job. Try several synthetic documents near the batch limit and record responsiveness or a reload. Exercise the local Files picker with a saved synthetic PDF.
-- Tap **Prepare this harness for offline use**. Close and reopen once it finishes, then check **Ready for offline use**. Switch on Airplane Mode with Wi-Fi off, reopen and run a preview and export. If the private preview gateway prevents offline setup, record that separately and repeat on a trusted LAN HTTPS server.
+- Tap **Prepare this harness for offline use**. Close and reopen once it finishes, then check **Ready for offline use**. Switch on Airplane Mode with Wi-Fi off, reopen and run a preview and export. Record the URL, iOS version, offline status, and whether the downloaded PDF opens in Files.
 - If the phone allows **Add to Home Screen**, repeat preview, export, and offline setup from the installed window. Report Home Screen results separately from Safari tab results.
 
-To repeat automation, run `node --test`, `node tests/pwa-browser.mjs`, and `node dev/pdf-validation/browser-check.mjs`. The two browser commands use the existing Chromium binary or `CHROMIUM`. Set `PDF_VALIDATION_OUTPUT` to a scratch directory to retain the three synthetic comparison PDFs for Poppler review. To exercise a newer harness release manually, restart the validation server with a higher `PDF_VALIDATION_VERSION` and keep an older harness tab open during the update.
+## Maintain the validation release
+
+Advance `validationVersion` in [offline-release.mjs](offline-release.mjs) when changing validation runtime files, then regenerate the checked-in worker and shared asset copies. Keep the validation version independent of the production app version.
+
+```sh
+node dev/pdf-validation/offline-release.mjs --write
+node dev/pdf-validation/offline-release.mjs
+node --test
+node tests/pwa-browser.mjs
+node dev/pdf-validation/browser-check.mjs
+```
+
+The browser checks use the existing Chromium binary or `CHROMIUM`. The validation check copies the checkout files into a temporary static project directory. A staged update deliberately substitutes a corrupt file and a wrong content type to verify rejection. Set `PDF_VALIDATION_OUTPUT` to a scratch directory to retain the synthetic comparison PDFs for Poppler review.
