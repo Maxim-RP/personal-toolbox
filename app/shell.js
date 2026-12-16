@@ -1,8 +1,8 @@
 import { readRoute, utilityHref } from "./router.js";
 import { createSettings } from "./settings.js";
+import { appVersion } from "./version.js";
 
 const appName = "Personal Toolbox";
-const appVersion = "0.1.0";
 const svgNamespace = "http://www.w3.org/2000/svg";
 const sprite = new URL("../ui/icons.svg", import.meta.url);
 const showcase = new URL("../ui/showcase.html", import.meta.url);
@@ -69,7 +69,16 @@ function catalogView(utilities) {
   return content;
 }
 
-function settingsView(settings, announce) {
+const offlineMessages = {
+  unavailable: "Offline support unavailable in this browser.",
+  preparing: "Preparing offline files…",
+  reopen: "Offline files downloaded. Reopen this page to finish setup.",
+  ready: "Ready for offline use. Your browser may clear saved files.",
+  failed: "Offline setup failed. Connect to the internet and try again.",
+  update: "Update available. Finish your work, close all Personal Toolbox tabs and windows, then reopen the app.",
+};
+
+function settingsView(settings, announce, offline) {
   const cards = element("div");
   cards.className = "pt-grid shell-settings";
   const appearance = element("section");
@@ -100,12 +109,37 @@ function settingsView(settings, announce) {
   const actions = element("div");
   actions.className = "pt-cluster";
   actions.append(actionLink("Design System showcase", showcase.href));
-  about.append(element("h2", "About Personal Toolbox"), element("p", `Version ${appVersion}`), actions);
+  about.append(element("h2", "About Personal Toolbox"), element("p", `Version ${appVersion}`));
+  let dispose;
+  if (offline) {
+    const status = element("p");
+    status.className = "pt-status";
+    status.setAttribute("role", "status");
+    status.tabIndex = -1;
+    const retry = element("button", "Retry offline setup");
+    retry.type = "button";
+    retry.className = "pt-button";
+    retry.addEventListener("click", () => {
+      status.focus();
+      void offline.retry();
+    });
+    function renderStatus() {
+      status.textContent = offlineMessages[offline.state];
+      status.classList.toggle("pt-status--success", offline.state === "ready");
+      status.classList.toggle("pt-status--warning", offline.state === "failed");
+      retry.hidden = offline.state !== "failed";
+    }
+    renderStatus();
+    dispose = offline.subscribe(renderStatus);
+    void offline.refresh();
+    about.append(status, retry);
+  }
+  about.append(actions);
   cards.append(appearance, about);
-  return cards;
+  return { cards, dispose };
 }
 
-export function startShell(utilities) {
+export function startShell(utilities, offline) {
   const byId = new Map(utilities.map((utility) => [utility.id, utility]));
   if (byId.size !== utilities.length) throw new Error("Utility IDs must be unique.");
 
@@ -119,13 +153,13 @@ export function startShell(utilities) {
 
   function announce(message) { announcement.textContent = message; }
 
-  function disposeUtility() {
+  function disposeView() {
     const dispose = cleanup;
     cleanup = undefined;
     try {
       dispose?.();
     } catch {
-      console.error("Utility cleanup did not complete.");
+      console.error("View cleanup did not complete.");
     }
   }
 
@@ -198,7 +232,7 @@ export function startShell(utilities) {
     if (hash === activeHash) return;
     activeHash = hash;
     const current = ++revision;
-    disposeUtility();
+    disposeView();
     announce("");
     const route = readRoute(hash);
     for (const link of nav) {
@@ -210,9 +244,12 @@ export function startShell(utilities) {
       case "catalog":
         show("Utility catalog", catalogView(utilities), focus);
         break;
-      case "settings":
-        show("Settings", settingsView(settings, announce), focus);
+      case "settings": {
+        const { cards, dispose } = settingsView(settings, announce, offline);
+        cleanup = dispose;
+        show("Settings", cards, focus);
         break;
+      }
       case "utility": {
         const utility = byId.get(route.id);
         if (utility) void showUtility(utility, focus, () => current === revision && hash === location.hash);
@@ -229,7 +266,7 @@ export function startShell(utilities) {
     if (event.persisted) return;
     revision += 1;
     activeHash = undefined;
-    disposeUtility();
+    disposeView();
   });
   window.addEventListener("pageshow", (event) => { if (event.persisted) navigate(false); });
   navigate(false);

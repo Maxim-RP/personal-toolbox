@@ -6,19 +6,42 @@ The long-term goal is for the owner to describe a utility in natural language an
 
 ## Project status
 
-Application Shell v0.1 runs on the Shared Design System v0.1 and includes the utility catalog, hash navigation, theme settings, and a web app manifest. [Image Converter v0.1](utilities/image-converter/README.md) is the first production utility. It converts, resizes, and compresses image batches on the device. Service worker caching and offline readiness are future milestones.
+Personal Toolbox v0.1 includes the utility catalog, theme settings, and [Image Converter](utilities/image-converter/README.md), which converts, resizes, and compresses image batches on the device. The catalog, settings, converter, and Design System showcase work offline after setup. The files are ready for direct GitHub Pages publishing.
+
+## Install and use offline
+
+Open the app online and check **Settings**. When the offline files have downloaded, reopen or reload the page to finish the first setup. **Ready for offline use** means the current page is using the downloaded release. A browser can clear saved files. Open the app online again and use **Retry offline setup** if needed.
+
+- On an iPhone, open the app in Safari, tap **Share**, then **Add to Home Screen**. Enable **Open as Web App** when Safari offers the switch, then tap **Add**. Launch the Home Screen icon online and check offline readiness from that instance.
+- In a supported desktop browser, use the install icon in the address bar or look for **Install Personal Toolbox** or **Install page as app** in the browser menu. Ordinary browser tabs also support offline use.
+- When Settings shows **Update available**, finish any conversion and download the results you want to keep. Close all Personal Toolbox tabs and installed app windows, including the showcase, then reopen. The update waits while those pages are open.
 
 ## Local development
 
-From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1` and open one of these pages.
+From the repository root, run `python3 -m http.server 3000 --bind 127.0.0.1` and open one of these pages.
 
 | Page | URL |
 | --- | --- |
-| Application shell | [http://127.0.0.1:8000/](http://127.0.0.1:8000/) |
-| Development harness | [http://127.0.0.1:8000/dev/](http://127.0.0.1:8000/dev/) |
-| Design System showcase | [http://127.0.0.1:8000/ui/showcase.html](http://127.0.0.1:8000/ui/showcase.html) |
+| Application shell | [http://127.0.0.1:3000/](http://127.0.0.1:3000/) |
+| Development harness | [http://127.0.0.1:3000/dev/](http://127.0.0.1:3000/dev/) |
+| Design System showcase | [http://127.0.0.1:3000/ui/showcase.html](http://127.0.0.1:3000/ui/showcase.html) |
 
 The development harness includes synthetic entries for successful, delayed, and failed utility loads. The shell lives under `app/`, the registry and utility modules under `utilities/`, and PWA icons under `assets/`. Shared UI remains under `ui/`. See [Register a utility](ARCHITECTURE.md#register-a-utility) for the module contract and registry format.
+
+To test a Pages-style path, serve the repository's parent directory and open `/personal-toolbox/`. Use a separate port or fresh browser profile when you want to work against live files outside an installed release. The published app runs as static files. Node.js is used only for regression checks and [release maintenance](ARCHITECTURE.md#maintain-an-offline-release).
+
+## Publish on GitHub Pages
+
+After reviewing and merging the PWA change, the repository owner can open **Settings → Pages** and select these options.
+
+| Setting | Value |
+| --- | --- |
+| Source | Deploy from a branch |
+| Branch | `main` |
+| Directory | `/(root)` |
+| Enforce HTTPS | Enabled |
+
+GitHub Pages uses its own publishing infrastructure and requires no custom GitHub Actions workflow. The root `.nojekyll` file keeps direct static publishing. After GitHub reports the site is live, open the project URL and verify Settings, offline startup, and a direct Image Converter link. Read the [hosting security limits](SECURITY.md#deployment-safeguards) before publishing. [Production URL](https://maxim-rp.github.io/personal-toolbox/)
 
 ## Documentation
 
