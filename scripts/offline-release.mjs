@@ -31,6 +31,7 @@ export const assetPaths = [
   "ui/checkbox-group.js",
   "ui/chevron.svg",
   "ui/file-drop.js",
+  "ui/icon-button.js",
   "ui/icons.svg",
   "ui/picklist.js",
   "ui/showcase.css",

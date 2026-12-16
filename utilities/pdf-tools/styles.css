@@ -1,29 +1,112 @@
+.pdf-tools {
+  gap: var(--pt-space-3);
+}
+
+.pdf-tools .pdf-document-panel {
+  gap: var(--pt-space-3);
+  padding: var(--pt-space-3);
+}
+
+.pdf-tools .pdf-document-panel[data-dragging] {
+  border-color: var(--pt-accent);
+  outline: var(--pt-focus-width) solid var(--pt-accent);
+  background: var(--pt-accent-subtle);
+}
+
+.pdf-tools .pdf-add {
+  display: grid;
+  justify-items: start;
+  gap: var(--pt-space-2);
+}
+
+.pdf-tools .pdf-disclosure {
+  padding: 0 var(--pt-space-3);
+}
+
 .pdf-tools summary {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-space-2);
+  min-block-size: var(--pt-control-size);
+  padding-block: var(--pt-space-2);
   cursor: pointer;
   font-weight: var(--pt-weight-bold);
-  min-block-size: var(--pt-control-size);
-  align-content: center;
+  list-style: none;
+}
+
+.pdf-tools summary::-webkit-details-marker {
+  display: none;
+}
+
+.pdf-tools summary .pt-muted {
+  margin-inline-start: auto;
+  text-align: end;
+  font-weight: var(--pt-weight-medium);
+}
+
+.pdf-tools summary .pt-icon {
+  color: var(--pt-text-muted);
+}
+
+.pdf-tools details[open] > summary .pt-icon {
+  transform: rotate(180deg);
 }
 
 .pdf-tools .pdf-option-body {
-  margin-block-start: var(--pt-space-3);
+  padding-block: var(--pt-space-2) var(--pt-space-3);
+  gap: var(--pt-space-3);
+}
+
+.pdf-tools :is(.pdf-doc, .pdf-page) {
+  border: 0;
+  border-block-start: var(--pt-border-width) solid var(--pt-border);
+  border-radius: 0;
+  padding-inline: 0;
+}
+
+.pdf-tools :is(#pdf-documents, #pdf-pages) {
+  gap: 0;
 }
 
 .pdf-tools .pdf-doc {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--pt-space-2);
 }
 
-.pdf-tools .pdf-doc strong,
+.pdf-tools .pdf-doc strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pdf-tools .pdf-errors li {
   overflow-wrap: anywhere;
 }
 
+.pdf-tools .pdf-row-actions {
+  display: flex;
+  gap: var(--pt-space-1);
+}
+
+.pdf-tools .pdf-row-actions .pt-button {
+  flex: none;
+}
+
 .pdf-tools .pdf-page {
   display: grid;
-  grid-template-columns: minmax(0, 5rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 3.5rem) minmax(0, 1fr);
   align-items: start;
-  gap: var(--pt-space-3);
+  gap: var(--pt-space-2);
+}
+
+.pdf-tools .pdf-page > .pt-stack {
+  gap: var(--pt-space-1);
+}
+
+.pdf-tools .pdf-page .pdf-row-actions {
+  flex-wrap: wrap;
 }
 
 .pdf-tools .pdf-thumbnail {
@@ -36,6 +119,7 @@
 }
 
 .pdf-tools .pdf-thumbnail canvas {
+  grid-area: 1 / 1;
   max-inline-size: 100%;
   block-size: auto;
   visibility: hidden;
@@ -47,6 +131,37 @@
 
 .pdf-tools .pdf-thumbnail canvas[hidden] {
   display: none;
+}
+
+.pdf-tools .pdf-thumbnail span {
+  grid-area: 1 / 1;
+  align-self: center;
+  text-align: center;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.pdf-tools .pdf-submit {
+  gap: var(--pt-space-2);
+}
+
+.pdf-tools #pdf-run {
+  inline-size: 100%;
+  min-block-size: calc(var(--pt-control-size) + var(--pt-space-3));
+  font-weight: var(--pt-weight-bold);
+}
+
+.pdf-tools #pdf-cancel {
+  justify-self: end;
+}
+
+.pdf-tools .pdf-announcement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .pdf-tools .pdf-result input {

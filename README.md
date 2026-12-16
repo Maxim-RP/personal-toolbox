@@ -6,7 +6,7 @@ The long-term goal is for the owner to describe a utility in natural language an
 
 ## Project status
 
-Personal Toolbox v0.2.0 includes the utility catalog, theme settings, [Image Converter](utilities/image-converter/README.md), and [PDF Tools](utilities/pdf-tools/README.md). Both utilities process files on the device and work offline after setup. The files are ready for direct GitHub Pages publishing.
+Personal Toolbox v0.2.1 includes the utility catalog, theme settings, [Image Converter](utilities/image-converter/README.md), and [PDF Tools](utilities/pdf-tools/README.md). Both utilities process files on the device and work offline after setup. The files are ready for direct GitHub Pages publishing.
 
 ## Install and use offline
 

@@ -1,6 +1,6 @@
 # PDF Tools v0.1
 
-Open **PDF Tools** from the Personal Toolbox catalog. Add PDFs, arrange the documents with **Move up** and **Move down**, then choose **Merge PDFs**. Compression starts at **None**. The default export copies page content and existing image streams. A single unchanged input is returned byte for byte.
+Open **PDF Tools** from the Personal Toolbox catalog. Choose **Add PDF documents**, arrange them with the up and down arrow buttons, then choose **Merge PDF**. **Page options** and **Compression** start collapsed with **All pages** and **None** selected. The default export copies page content and existing image streams. A single unchanged input is returned byte for byte.
 
 ## Pages and compression
 
@@ -24,7 +24,7 @@ In Chromium 156 on Linux, a synthetic 300 DPI A4 JPEG PDF compressed from 1,136,
 
 ## iPhone acceptance
 
-Use synthetic documents and record the iPhone model, iOS version, Safari tab results, and Home Screen results on the 0.2.0 release candidate.
+Use synthetic documents and record the iPhone model, iOS version, Safari tab results, and Home Screen results on the current release candidate.
 
 - Add two documents, extend the selection, change their order, and merge with **None**. Confirm expected page order, orientation and selectable text in the saved result.
 - Move and rotate a page with touch controls, extract selected pages, then split at a marked boundary. Save each result.

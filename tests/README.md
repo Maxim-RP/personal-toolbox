@@ -69,3 +69,6 @@ PWA_PREVIOUS_DIR=/path/to/previous-release node tests/pwa-browser.mjs
 ```
 
 The check uses the previous worker's exact asset hashes, tests a failed install, verifies the waiting update and cache cleanup, then opens PDF Tools for the first time offline. The [iPhone acceptance checklist](../utilities/pdf-tools/README.md#iphone-acceptance) covers physical Safari, the installed PWA, native Save to Files, and device memory.
+
+
+The PDF Tools browser check covers keyboard activation of the add button and reorder arrows, 44 px controls, long filenames, collapsed summaries, and layout at 320, 375, 390 and 430 CSS px in both color schemes. Set `PDF_UI_SCREENSHOTS` to an output directory to capture the four synthetic mobile review views during the PWA browser suite. For the 0.2.1 upgrade, export `d66b36a` into the directory used for `PWA_PREVIOUS_DIR`.

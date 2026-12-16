@@ -28,8 +28,8 @@ let previousFiles;
 let previousVersion;
 if (previousDirectory) {
   const worker = await readFile(join(previousDirectory, "sw.js"));
-  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12])"/)?.[1];
-  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain v0.1.1 or v0.1.2");
+  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12]|0\.2\.0)"/)?.[1];
+  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain v0.1.1, v0.1.2 or v0.2.0");
   const inventory = JSON.parse(worker.toString().match(/const assets = (\[[\s\S]*?\n\]);/)[1].replace(/,\n\]$/, "\n]"));
   previousFiles = new Map(await Promise.all(inventory.map(async ([path, digest]) => {
     const bytes = await readFile(join(previousDirectory, path));
