@@ -27,3 +27,4 @@ The development harness includes synthetic entries for successful, delayed, and 
 - Find the visual language, component rules, and accessibility guidance in [Design](DESIGN.md).
 - Find shared UI imports, classes, tokens, and examples in the [Design System guide](ui/README.md).
 - Find the on-device processing, storage, and security requirements in [Security](SECURITY.md).
+- Run the unit suite and find the browser and device regression checklists in the [testing guide](tests/README.md).
