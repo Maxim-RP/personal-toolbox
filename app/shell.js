@@ -261,6 +261,8 @@ export function startShell(utilities, offline) {
     }
   }
 
+  document.addEventListener("pointerdown", () => { main.dataset.pointerNavigation = ""; }, { capture: true });
+  document.addEventListener("keydown", () => { delete main.dataset.pointerNavigation; }, { capture: true });
   window.addEventListener("hashchange", () => navigate(true));
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) return;

@@ -18,7 +18,7 @@ function inspect(...parts) {
 
 test("image inspection detects JPEG, PNG and both WebP encodings by bytes", async () => {
   const images = [
-    [jpeg(), { name: "JPEG", type: "image/jpeg" }],
+    [jpeg(), { name: "JPEG", type: "image/jpeg", end: jpeg().length }],
     [png(), { name: "PNG", type: "image/png" }],
     [webp(), { name: "WebP", type: "image/webp" }],
     [webp({ lossy: true }), { name: "WebP", type: "image/webp" }],
@@ -35,10 +35,31 @@ test("unsupported inputs report format errors", async () => {
   await assert.rejects(inspect(...heif({ brand: "isom", compatible: [] })), /This container is unsupported/);
 });
 
-test("animated PNG, animated WebP and multi-picture JPEG are rejected", async () => {
+test("animated PNG and animated WebP are rejected", async () => {
   await assert.rejects(inspect(png({ animated: true })), animated);
   await assert.rejects(inspect(webp({ animated: true })), animated);
-  await assert.rejects(inspect(jpeg({ multiPicture: true })), /Multi-picture JPEG files are unsupported/);
+});
+
+test("JPEG inspection accepts MPF and identifies only the primary codestream", async () => {
+  const primary = jpeg({ multiPicture: true });
+  const auxiliary = jpeg({ width: 10, height: 5 });
+  assert.equal((await inspect(primary)).end, primary.length);
+  assert.equal((await inspect(primary, auxiliary)).end, primary.length);
+  await assert.rejects(inspect(primary.subarray(0, -2), auxiliary), corrupt);
+  await assert.rejects(inspect(primary.subarray(0, -2), auxiliary.subarray(0, 1), auxiliary), corrupt);
+});
+
+test("JPEG inspection follows progressive scans and skips EOI bytes in metadata", async () => {
+  const image = jpeg();
+  image[3] = 0xc2;
+  const secondScan = image.subarray(15, -2);
+  const metadata = Buffer.from([0xff, 0xe2, 0, 4, 0xff, 0xd9]);
+  const scanData = Buffer.from([0xff, 0x00, 0xd9, 0xff, 0xd0, 1]);
+  const progressive = Buffer.concat([image.subarray(0, -2), scanData, metadata, secondScan, image.subarray(-2)]);
+  assert.equal((await inspect(progressive)).end, progressive.length);
+  await assert.rejects(inspect(progressive.subarray(0, -2)), corrupt);
+  image[3] = 0xc3;
+  await assert.rejects(inspect(image), /specialized JPEG encoding is unsupported/);
 });
 
 test("empty, truncated or incomplete inputs report corruption", async () => {
@@ -77,6 +98,9 @@ test("each raster parser applies the limits to its encoded dimensions", async ()
     await assert.rejects(inspect(fixture({ width: 8000, height: 8001 })), dimensions);
     await assert.rejects(inspect(fixture({ width: 8193, height: 1 })), dimensions);
   }
+  await assert.rejects(inspect(jpeg({ width: 0, multiPicture: true }), jpeg()), corrupt);
+  await assert.rejects(inspect(jpeg({ height: 0 })), corrupt);
+  await assert.rejects(inspect(jpeg({ width: 8193, multiPicture: true }), jpeg()), dimensions);
 });
 
 function heifWithSize(size) {

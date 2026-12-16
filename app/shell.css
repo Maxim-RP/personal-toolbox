@@ -41,6 +41,8 @@
 }
 
 .shell-main .shell-heading { margin-block-end: var(--pt-space-2); }
+/* A route heading still receives focus after a touch or mouse action. */
+.shell-main[data-pointer-navigation] .shell-heading:focus { outline: none; }
 .shell-empty { padding-block: var(--pt-space-7); }
 .shell-settings { align-items: start; }
 .shell-footer { padding-block-end: var(--pt-space-5); }
