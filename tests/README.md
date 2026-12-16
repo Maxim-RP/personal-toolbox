@@ -11,7 +11,7 @@ node --test
 | File | Coverage |
 | --- | --- |
 | `router.test.mjs` | Catalog, settings, utility and invalid hashes, URL encoding, and round trips. |
-| `image-files.test.mjs` | Format signatures, unsupported and animated files, corruption, per-file size and dimension boundaries, and HEIC/HEIF boxes, brands, tiles, and metadata reads. |
+| `image-files.test.mjs` | Format signatures, primary JPEG scan boundaries and MPF metadata, unsupported and animated files, corruption, per-file size and dimension boundaries, and HEIC/HEIF boxes, brands, tiles, and metadata reads. |
 | `offline.test.mjs` | Self-contained worker and release hashes, inventory coverage, install icon and manifest references, request boundaries, scope-specific cleanup, response validation, and cache preservation on an install write failure. |
 | `fixtures.mjs` | Synthetic file headers and metadata generated with Node built-ins. |
 
@@ -28,7 +28,7 @@ Serve the repository with the local static server from the [project README](../R
 - **Lifecycle and cleanup** — Navigate away during conversion and verify the next mount starts empty. Check that removal, replacement, and unmount revoke the relevant object URLs. When the browser restores the page from its back-forward cache, verify the mounted state survives.
 - **Privacy and network** — Inspect requests during selection, conversion, and download. Expect requests for local assets only and no persistent image data. Go offline after the utility loads and repeat conversion and download.
 
-For a reusable browser-native smoke check, open a fresh converter view at `/#/utilities/image-converter` and run this in DevTools. The module generates disposable files, exercises the shared drop handler and a resized PNG batch, and clears the batch when it finishes. Its download-link check is separate from verifying a saved file.
+For a reusable browser-native smoke check, open a fresh converter view at `/#/utilities/image-converter` and run this in DevTools. The module generates disposable JPEGs and PNGs and exercises MPF input, orientation, resize modes, selection limits, the shared drop handler, and cleanup. The Chromium suite also saves files to disk and checks their dimensions and primary JPEG pixels.
 
 ```js
 await (await import(new URL("./tests/browser-smoke.mjs", location.href))).runConverterSmoke()
@@ -37,6 +37,8 @@ await (await import(new URL("./tests/browser-smoke.mjs", location.href))).runCon
 ### Offline and update regression
 
 With Node.js 24 and an existing Chromium installation, run `node tests/pwa-browser.mjs`. Set `CHROMIUM` to the browser binary if needed. The script starts a temporary local server and Chromium profile, serves root and project paths, and cuts off the server while testing offline behavior. It uses synthetic inputs and verifies that changes at former worker module URLs leave the installed worker alone, a failed update preserves the active cache, and a waiting release whose cache was evicted can recover after reconnection. Run `node --test` as well.
+
+To repeat the v0.1.1 upgrade check, export the deployed v0.1.1 commit (`2bc79f4`) to a local directory using `git archive` and set `PWA_PREVIOUS_DIR` to that directory when running the Chromium suite. The check verifies the old assets against their worker's digests, then tests a failed install, offline startup on v0.1.1, and activation of the checked-out release after the old client closes.
 
 When checking another browser, begin in a fresh profile. Verify the Settings state before and after the first page is controlled. Then close the app, disconnect the network, and open the Image Converter hash before ever visiting that utility. Convert, resize, and download a synthetic image. Exercise history, settings persistence, and the showcase while offline.
 

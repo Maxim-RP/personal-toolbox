@@ -1,10 +1,11 @@
 import { bindFileDrop } from "../ui/file-drop.js";
-import { convertImage, detectEncoders, outputFormats } from "./image-converter/canvas.js";
+import { convertImage, detectEncoders, fit, outputFormats } from "./image-converter/canvas.js";
 import { decodeImage, inspectImage, limits } from "./image-converter/image-files.js";
 
 const sprite = new URL("../ui/icons.svg", import.meta.url);
 const stylesheet = new URL("./image-converter/styles.css", import.meta.url);
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const defaultBound = 1920;
 
 function element(tag, classes, text = "") {
   const node = document.createElement(tag);
@@ -105,17 +106,18 @@ export function mount(container) {
                 <div class="pt-field">
                   <label for="converter-width">Maximum width</label>
                   <input class="pt-control" id="converter-width" type="number" inputmode="numeric" min="1" max="8192"
-                    required value="1920" aria-describedby="converter-resize-help" disabled>
+                    required value="${defaultBound}" aria-describedby="converter-resize-lock converter-resize-help" disabled>
                 </div>
                 <div class="pt-field">
                   <label for="converter-height">Maximum height</label>
                   <input class="pt-control" id="converter-height" type="number" inputmode="numeric" min="1" max="8192"
-                    required value="1920" aria-describedby="converter-resize-help" disabled>
+                    required value="${defaultBound}" aria-describedby="converter-resize-lock converter-resize-help" disabled>
                 </div>
               </div>
-              <p class="pt-small pt-muted" id="converter-resize-help">
-                Enter 1 to 8,192 pixels. Images keep their aspect ratio and scale down only.
+              <p class="pt-small pt-muted pt-cluster" id="converter-resize-lock" hidden>
+                <svg class="pt-icon" aria-hidden="true"><use data-icon="lock"/></svg> Aspect ratio locked
               </p>
+              <p class="pt-small pt-muted" id="converter-resize-help"></p>
             </div>
           </div>
         </fieldset>
@@ -163,8 +165,10 @@ export function mount(container) {
   const radios = [...form.querySelectorAll("input[type=radio]")];
   const quality = get("quality");
   const resize = get("resize");
-  const widthInput = get("width");
-  const heightInput = get("height");
+  const dimensionInputs = { width: get("width"), height: get("height") };
+  const { width: widthInput, height: heightInput } = dimensionInputs;
+  const resizeHelp = get("resize-help");
+  const resizeLock = get("resize-lock");
   const start = get("start");
   const retry = get("retry");
   const cancel = get("cancel");
@@ -179,6 +183,10 @@ export function mount(container) {
   let activeRun;
   let inputBytes = 0;
   let resultBytes = 0;
+  let resizeReference;
+  let linkedEdit;
+  let linkedDimensions;
+  let bounds = { width: widthInput.value, height: heightInput.value };
 
   function selectedFormat() {
     return outputFormats.find((format) => format.type === radios.find((radio) => radio.checked)?.value);
@@ -191,6 +199,58 @@ export function mount(container) {
     get("quality-field").hidden = !usesQuality;
     get("jpeg-note").hidden = format?.type !== "image/jpeg";
     get("size-fields").hidden = widthInput.disabled = heightInput.disabled = !resize.checked;
+  }
+
+  function writeDimensions({ width, height }) {
+    widthInput.value = width;
+    heightInput.value = height;
+  }
+
+  function linkDimensions(axis, pixels) {
+    const { width, height } = resizeReference;
+    return fit(width, height, axis === "width" ? pixels : Infinity, axis === "height" ? pixels : Infinity);
+  }
+
+  function updateResizeSelection() {
+    const first = items[0];
+    const sameRatio = first && items.every(({ width, height }) => width * first.height === height * first.width);
+    const reference = sameRatio ? items.reduce((largest, item) => item.width > largest.width ? item : largest) : undefined;
+
+    resizeLock.hidden = !reference;
+    resizeHelp.textContent = reference
+      ? items.length === 1
+        ? "Enter whole pixels from 1 to 8,192. Dimensions are capped at the original size."
+        : "Enter whole pixels from 1 to 8,192. Images already within these dimensions keep their original resolution."
+      : "Enter whole pixels from 1 to 8,192. Each image fits within both limits, keeps its own proportions, and scales down only.";
+    if (reference?.width === resizeReference?.width && reference?.height === resizeReference?.height) return;
+
+    if (!resizeReference) bounds = { width: widthInput.value, height: heightInput.value };
+    resizeReference = reference;
+    for (const [axis, input] of Object.entries(dimensionInputs)) {
+      const label = axis === "width" ? "Width" : "Height";
+      input.labels[0].textContent = reference ? label : `Maximum ${axis}`;
+    }
+    if (!reference) {
+      linkedEdit = linkedDimensions = undefined;
+      writeDimensions(bounds);
+      return;
+    }
+    const bound = (value) => Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= limits.side
+      ? Number(value) : defaultBound;
+    linkedDimensions = linkedEdit
+      ? linkDimensions(linkedEdit.axis, linkedEdit.pixels)
+      : fit(reference.width, reference.height, bound(bounds.width), bound(bounds.height));
+    writeDimensions(linkedDimensions);
+  }
+
+  function editLinkedDimension(axis, commit) {
+    const input = dimensionInputs[axis];
+    if (!resizeReference || !input.validity.valid) return;
+    linkedEdit = { axis, pixels: input.valueAsNumber };
+    linkedDimensions = linkDimensions(axis, linkedEdit.pixels);
+    const other = axis === "width" ? "height" : "width";
+    dimensionInputs[other].value = linkedDimensions[other];
+    if (commit) input.value = linkedDimensions[axis];
   }
 
   function refresh() {
@@ -249,7 +309,7 @@ export function mount(container) {
     remove.setAttribute("aria-label", `Remove ${file.name}`);
     details.append(name, meta, error);
     row.append(details, remove);
-    return { file, format, row, remove, error, result: undefined };
+    return { file, format, width, height, row, remove, error, result: undefined };
   }
 
   function rejectFile(file, message) {
@@ -303,6 +363,7 @@ export function mount(container) {
     if (skipped) summary.push(`${skipped} skipped`);
     setStatus(selectionStatus, `${summary.join(". ")}.`, refused || skipped ? "warning" : "success");
     checking = false;
+    if (added) updateResizeSelection();
     refresh();
   }
 
@@ -362,10 +423,12 @@ export function mount(container) {
     const queue = retryOnly ? items.filter((item) => item.error.textContent) : [...items];
     if (!queue.length) return;
     const format = selectedFormat();
+    if (resize.checked && resizeReference) writeDimensions(linkedDimensions);
     const settings = {
       format,
       quality: format.quality ? quality.valueAsNumber / 100 : undefined,
       resize: resize.checked,
+      linkedDimensions: resize.checked ? linkedDimensions : undefined,
       maxWidth: resize.checked ? widthInput.valueAsNumber : Infinity,
       maxHeight: resize.checked ? heightInput.valueAsNumber : Infinity,
     };
@@ -439,6 +502,10 @@ export function mount(container) {
     setStatus(runStatus, "Canceling conversion…");
   }, { signal });
   form.addEventListener("change", updateSettings, { signal });
+  for (const [axis, input] of Object.entries(dimensionInputs)) {
+    input.addEventListener("input", () => editLinkedDimension(axis, false), { signal });
+    input.addEventListener("change", () => editLinkedDimension(axis, true), { signal });
+  }
   quality.addEventListener("input", () => {
     get("quality-value").textContent = `${quality.value}%`;
     quality.setAttribute("aria-valuetext", `${quality.value}%`);
@@ -454,6 +521,7 @@ export function mount(container) {
     item.row.remove();
     setStatus(selectionStatus, `Image removed. ${items.length} selected.`);
     setStatus(runStatus, "");
+    updateResizeSelection();
     refresh();
     (items[index]?.remove ?? items[index - 1]?.remove ?? picker).focus();
   }, { signal });
@@ -467,10 +535,12 @@ export function mount(container) {
     rejected.replaceChildren();
     setStatus(selectionStatus, "Selection cleared.");
     setStatus(runStatus, "");
+    updateResizeSelection();
     refresh();
     picker.focus();
   }, { signal });
 
+  updateResizeSelection();
   void checkEncoders().catch(() => {
     if (!signal.aborted) setStatus(get("encoding-status"), "Output formats could not be checked.", "error");
   });

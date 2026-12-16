@@ -12,6 +12,7 @@ import { appVersion } from "../app/version.js";
 import { assetPaths } from "../scripts/offline-release.mjs";
 
 const subpath = "/personal-toolbox/";
+const previousDirectory = process.env.PWA_PREVIOUS_DIR;
 const increment = (version) => version.replace(/\d+$/, (patch) => String(Number(patch) + 1));
 const nextVersion = increment(appVersion);
 const evictedVersion = increment(nextVersion);
@@ -20,6 +21,18 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const file = (path) => readFile(new URL(`../${path}`, import.meta.url));
 const original = new Map(await Promise.all([...assetPaths, "sw.js"]
   .map(async (path) => [path, await file(path)])));
+let previousFiles;
+if (previousDirectory) {
+  const worker = await readFile(join(previousDirectory, "sw.js"));
+  assert.match(worker.toString(), /startWorker\(\{ version: "0\.1\.1"/, "PWA_PREVIOUS_DIR must contain v0.1.1");
+  const inventory = JSON.parse(worker.toString().match(/const assets = (\[[\s\S]*?\n\]);/)[1].replace(/,\n\]$/, "\n]"));
+  previousFiles = new Map(await Promise.all(inventory.map(async ([path, digest]) => {
+    const bytes = await readFile(join(previousDirectory, path));
+    assert.equal(hash(bytes), digest, `v0.1.1 release asset ${path}`);
+    return [path, bytes];
+  })));
+  previousFiles.set("sw.js", worker);
+}
 
 function release(version) {
   const files = new Map(original);
@@ -149,6 +162,12 @@ try {
   const retryOffline = (page) => page.eval('[...document.querySelectorAll("button")].find(button => button.textContent === "Retry offline setup").click()');
   const updateWorker = (page) => page.eval('(async () => { const registration = await navigator.serviceWorker.getRegistration(); await registration.update(); })()');
   const converterSmoke = (await file("tests/browser-smoke.mjs")).toString().replace("export async function", "async function");
+  const savedPng = async (name, width, height) => {
+    await until(async () => (await readdir(downloads)).includes(name), `${name} saved to disk`);
+    const png = await readFile(join(downloads, name));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], name);
+    return png;
+  };
 
   console.log((await send("Browser.getVersion")).product);
   await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
@@ -192,7 +211,19 @@ try {
     await converter.cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
     assert.equal(await converter.eval("document.documentElement.scrollWidth <= innerWidth"), true);
   }
-  assert.match(await converter.eval(`(async () => { ${converterSmoke}\nreturn runConverterSmoke(); })()`), /^Passed/);
+  assert.match(await converter.eval(`(async () => { ${converterSmoke}\nreturn runConverterSmoke({ download: true }); })()`), /^Passed/);
+  await savedPng("smoke-large.png", 15, 9);
+  const mpfOutput = await savedPng("smoke-mpf.png", 20, 12);
+  const [red, , blue] = await converter.eval(`(async () => {
+    const bytes = Uint8Array.from(atob(${JSON.stringify(mpfOutput.toString("base64"))}), char => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return [...canvas.getContext("2d").getImageData(0, 0, 1, 1).data];
+  })()`);
+  assert.ok(red > 180 && blue < 80, "The saved MPF conversion must show the red primary JPEG.");
+  console.log("PASS MPF primary pixels and dimensions in a saved download, truncated primary rejection, linked and mixed resize, selection changes, byte and count limits, and URL cleanup");
   await converter.eval(`(async () => {
     const canvas = document.createElement("canvas");
     canvas.width = 8; canvas.height = 6;
@@ -209,9 +240,7 @@ try {
   await until(() => converter.eval('Boolean(document.querySelector("#converter-results a[download]"))'), "generated result");
   assert.equal(await converter.eval('Boolean(document.querySelector("#converter-results canvas"))'), true);
   await converter.eval('document.querySelector("#converter-results a[download]").click()');
-  await until(async () => (await readdir(downloads)).includes("pwa-synthetic.png"), "file saved to disk");
-  const png = await readFile(join(downloads, "pwa-synthetic.png"));
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [8, 6]);
+  await savedPng("pwa-synthetic.png", 8, 6);
   const resultURL = await converter.eval('document.querySelector("#converter-results a[download]").href');
 
   const settings = await tab();
@@ -225,9 +254,54 @@ try {
   await settings.open(subpath);
   await until(() => settings.eval('document.querySelector("h1.shell-heading")?.textContent === "Utility catalog"'), "offline catalog");
   await settings.cdp("Page.bringToFront");
-  await settings.eval('document.querySelector(\'a[data-shell-route="settings"]\').click()');
+  const catalogLink = 'a[data-shell-route="catalog"]';
+  const settingsLink = 'a[data-shell-route="settings"]';
+  const utilityLink = 'a[aria-label="Open Image Converter"]';
+  async function headingFocus(title, outline) {
+    await until(() => settings.eval(`document.activeElement?.matches("h1.shell-heading") &&
+      document.activeElement.textContent === ${JSON.stringify(title)}`), `focused ${title} heading`);
+    assert.equal(await settings.eval("getComputedStyle(document.activeElement).outlineStyle"), outline, title);
+  }
+  async function activatePointer(selector, touch) {
+    const point = await settings.eval(`(() => {
+      const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+    if (touch) {
+      await settings.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await settings.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await settings.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
+      await settings.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
+    }
+  }
+  async function press(key, keyCode) {
+    for (const type of ["keyDown", "keyUp"]) {
+      await settings.cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: keyCode });
+    }
+  }
+  await press("Tab", 9);
+  await settings.eval(`document.querySelector(${JSON.stringify(settingsLink)}).focus()`);
+  await press("Enter", 13);
+  await headingFocus("Settings", "solid");
+  await press("Tab", 9);
+  assert.equal(await settings.eval('document.activeElement.id === "app-theme" && document.activeElement.matches(":focus-visible")'), true);
+  await settings.cdp("Emulation.setDeviceMetricsOverride", { width: 375, height: 800, deviceScaleFactor: 1, mobile: true });
+  await settings.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await activatePointer(catalogLink, true);
+  await headingFocus("Utility catalog", "none");
+  await activatePointer(utilityLink, true);
+  await headingFocus("Image Converter", "none");
+  await activatePointer(settingsLink, true);
+  await headingFocus("Settings", "none");
+  await settings.cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await settings.cdp("Emulation.clearDeviceMetricsOverride");
+  await activatePointer(catalogLink, false);
+  await headingFocus("Utility catalog", "none");
+  await activatePointer(settingsLink, false);
+  await headingFocus("Settings", "none");
+  console.log("PASS emulated touch and mouse route headings keep focus without outlines, and keyboard headings and controls keep visible focus");
   await status(settings, "Ready for offline use");
-  await until(() => settings.eval('document.activeElement === document.querySelector("h1")'), "heading focus after Settings navigation");
   assert.equal(await settings.eval('document.documentElement.dataset.theme'), "dark");
   await settings.eval('history.back()');
   await until(() => settings.eval('document.querySelector("h1").textContent === "Utility catalog"'), "history back");
@@ -386,6 +460,63 @@ try {
   await status(repaired, "Ready for offline use");
   assert.ok((await repaired.eval('document.querySelector("#app-main").textContent')).includes(`Version ${evictedVersion}`));
   console.log("PASS waiting-cache eviction preserves older caches and restores the activated release after reconnecting");
+
+  if (previousFiles) {
+    offline = false;
+    projectFiles = previousFiles;
+    const { browserContextId: updateContext } = await send("Target.createBrowserContext");
+    const old = await tab(updateContext);
+    await old.open(`${subpath}#/settings`);
+    await status(old, "Reopen this page");
+    await old.open(`${subpath}index.html#/settings`);
+    await status(old, "Ready for offline use");
+    assert.match(await old.eval('document.querySelector("#app-main").textContent'), /Version 0\.1\.1/);
+    const [oldCache] = await old.eval("caches.keys()");
+    assert.ok(oldCache.includes(":0.1.1:"));
+
+    let finishInstall;
+    const wait = new Promise((resolve) => { finishInstall = resolve; });
+    try {
+      projectFiles = original;
+      malfunction = { name: "utilities/image-converter/styles.css", status: 404, body: "", wait };
+      await old.eval('void navigator.serviceWorker.getRegistration().then(registration => registration.update()).catch(() => {})');
+      await until(() => old.eval('(async () => Boolean((await navigator.serviceWorker.getRegistration()).installing))()'), "v0.1.2 installing over v0.1.1");
+      await status(old, "Ready for offline use");
+      assert.ok((await old.eval("caches.keys()")).includes(oldCache));
+    } finally {
+      finishInstall();
+    }
+    await until(() => old.eval('(async () => !(await navigator.serviceWorker.getRegistration()).installing)()'), "failed v0.1.2 install finished");
+    offline = true;
+    const oldOffline = await tab(updateContext);
+    await oldOffline.open(`${subpath}#/settings`);
+    await status(oldOffline, "Ready for offline use");
+    assert.match(await oldOffline.eval('document.querySelector("#app-main").textContent'), /Version 0\.1\.1/);
+    await oldOffline.close();
+
+    offline = false;
+    malfunction = undefined;
+    await updateWorker(old);
+    await status(old, "Update available");
+    assert.match(await old.eval('document.querySelector("#app-main").textContent'), /Version 0\.1\.1/);
+    assert.ok((await old.eval("caches.keys()")).includes(oldCache));
+    await old.close();
+    const observer = await tab(updateContext);
+    await observer.open("/#/settings");
+    await until(() => observer.eval(`(async () => {
+      const registration = await navigator.serviceWorker.getRegistration(${JSON.stringify(subpath)});
+      return registration?.active?.state === "activated" && !registration.waiting &&
+        !(await caches.keys()).includes(${JSON.stringify(oldCache)});
+    })()`), "v0.1.2 activated after the v0.1.1 client closed");
+    offline = true;
+    const updated = await tab(updateContext);
+    await updated.open(`${subpath}#/settings`);
+    await status(updated, "Ready for offline use");
+    assert.ok((await updated.eval('document.querySelector("#app-main").textContent')).includes(`Version ${appVersion}`));
+    assert.ok(!(await updated.eval("caches.keys()")).includes(oldCache));
+    await send("Target.disposeBrowserContext", { browserContextId: updateContext });
+    console.log("PASS original v0.1.1 assets stay usable offline through a failed v0.1.2 install, then update after the old client closes");
+  }
 
   assert.ok(requests.every(({ method }) => method === "GET"));
   assert.ok(pageRequests.every(({ url }) => url.startsWith(origin + "/") || /^(?:about:blank|blob:|data:)/.test(url)));

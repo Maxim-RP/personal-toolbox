@@ -42,36 +42,57 @@ function tag(view, offset) {
   );
 }
 
-function checkJpeg(view) {
-  let offset = 2;
-  let frame = false;
-  while (offset + 3 < view.byteLength) {
-    if (view.getUint8(offset++) !== 0xff) invalid();
-    while (offset < view.byteLength && view.getUint8(offset) === 0xff) offset++;
-    if (offset + 3 > view.byteLength) invalid();
-
-    const marker = view.getUint8(offset++);
-    const length = view.getUint16(offset);
-    if (length < 2 || offset + length > view.byteLength) invalid();
-    if (marker === 0xda && frame) {
-      // A decoder may accept a truncated scan. Require an end-of-image marker too.
-      for (let end = view.byteLength - 2; end >= offset + length; end--) {
-        if (view.getUint16(end) === 0xffd9) return;
-      }
+function jpegScanEnd(bytes, start) {
+  let hasData = false;
+  for (let offset = start; offset < bytes.length;) {
+    const markerStart = bytes.indexOf(0xff, offset);
+    if (markerStart < 0) break;
+    hasData ||= markerStart > offset;
+    offset = markerStart + 1;
+    while (bytes[offset] === 0xff) offset++;
+    const marker = bytes[offset++];
+    if (marker === 0) {
+      hasData = true; // An escaped 0xff is part of the scan data.
+    } else if (marker < 0xd0 || marker > 0xd7) {
+      if (hasData) return markerStart;
       break;
     }
-    if (marker === 0xe2 && length >= 6 && tag(view, offset + 2) === "MPF\0") {
-      throw new Error("Multi-picture JPEG files are unsupported.");
-    }
+  }
+  invalid();
+}
+
+function checkJpeg(view) {
+  const bytes = new Uint8Array(view.buffer);
+  let offset = 2;
+  let components = 0;
+  let scanned = false;
+  while (offset < bytes.length) {
+    if (bytes[offset++] !== 0xff) invalid();
+    while (bytes[offset] === 0xff) offset++;
+    const marker = bytes[offset++];
+    if (marker === 0xd9 && scanned) return offset;
+    // A second SOI cannot terminate the primary scan. In particular, do not
+    // search past it for the EOI of an appended auxiliary JPEG.
+    if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd9) || offset + 2 > bytes.length) invalid();
+    const length = view.getUint16(offset);
+    if (length < 2 || offset + length > bytes.length) invalid();
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-      if (frame || length < 8) invalid();
+      if (components || length < 8) invalid();
       if (![0xc0, 0xc1, 0xc2].includes(marker) || view.getUint8(offset + 2) !== 8) {
         throw new Error("This specialized JPEG encoding is unsupported.");
       }
       checkDimensions(view.getUint16(offset + 5), view.getUint16(offset + 3));
-      frame = true;
+      components = bytes[offset + 7];
+      if (!components || length !== 8 + 3 * components) invalid();
     }
-    offset += length;
+    if (marker === 0xda) {
+      const scanComponents = bytes[offset + 2];
+      if (!scanComponents || scanComponents > components || length !== 6 + 2 * scanComponents) invalid();
+      scanned = true;
+      offset = jpegScanEnd(bytes, offset + length);
+    } else {
+      offset += length;
+    }
   }
   invalid();
 }
@@ -290,8 +311,7 @@ export async function inspectImage(file, signal) {
   const view = new DataView(await file.arrayBuffer());
   signal.throwIfAborted();
   if (isJpeg) {
-    checkJpeg(view);
-    return jpeg;
+    return { ...jpeg, end: checkJpeg(view) };
   }
   if (isPng) {
     checkPng(view);
@@ -324,7 +344,8 @@ export async function decodeImage(file, format, signal) {
     const { exif, header, end, type } = format;
     const source = exif
       ? new Blob([header, file.slice(header.byteLength, exif.start), file.slice(exif.end, end)], { type })
-      : file.slice(0, file.size, type);
+      // Hand the native decoder only the validated primary JPEG codestream.
+      : file.slice(0, end ?? file.size, type);
     bitmap = await createImageBitmap(source, {
       imageOrientation: "from-image",
     });

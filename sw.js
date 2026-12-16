@@ -139,9 +139,9 @@ const assets = [
   ["app/offline.js","20a456f687a61ce63336786190a19869ee8ae909e23630aca747dbd990a16c78"],
   ["app/router.js","17f5b97d1e21879d4ba77f21e793a9688fbc5839811821f0a40a49ad2188ca0d"],
   ["app/settings.js","3252bc7381454261a434a088472e7e424aeb4f461d9dca51a242efea2091fb40"],
-  ["app/shell.css","69ec6e92bba00f1562c00c2fb5de33c6ad3f527e260f68a60266c3c0f8e52848"],
-  ["app/shell.js","f7444eed77f71a5622cf09783f172d0bd4f2dfaa606f763f7e6691d577995c0f"],
-  ["app/version.js","0fccfad081ee1d1b61b320806dcf5899f1f6fd88a3d3b785af97b6d6cdc08b35"],
+  ["app/shell.css","d8e0ea78a0ebab08831dff2291baf01152d689872ebaf83d41ce6304c8187b4c"],
+  ["app/shell.js","62d358d65357b8a1e021fe43575d1428123c34f09137760c027c9033885483d7"],
+  ["app/version.js","6a3b545cbba320a8e25909600c43f7ea6b4dcca0c63437aaf6d43fa6c5593029"],
   ["assets/app-icon-180.png","059ea566b51432eba00ea618409f25c4d5d4e783a6fd8e0a85e421869f72aade"],
   ["assets/app-icon-192.png","b3b30f745319d87399e4267c962c9dd412badfc7ffbc0d5faeb2d2e186b9105a"],
   ["assets/app-icon-512.png","a345899d2edaa9220d20a6af762c12c6c3660fb5673f359e8bca852912402e98"],
@@ -158,11 +158,11 @@ const assets = [
   ["ui/showcase.js","2fd610989a8da873002a2db0d6b8cf972eb01470cd53529e486d507441030c86"],
   ["ui/tabs.js","b55d3be619e07973c1fa03afe0cfd6abe75117454f94e390b15bc03e1a0ac341"],
   ["ui/ui.css","f4a72f0ce3ab9f9d288665a0c5627127733f81bc448146f5d301ddc23b171f87"],
-  ["utilities/image-converter.js","173cfab6f48e183c529c4357eb42687cc74c1b42523740e08820bc534555208a"],
-  ["utilities/image-converter/canvas.js","8ad57b4f11a4144b13eaae1d4c2294093f33effe173d2d08d06c6fe40b88c5d6"],
-  ["utilities/image-converter/image-files.js","7ffe0009893bdca21dd4c8733138df5988cb1cf096de628f6297dfc691509bfa"],
+  ["utilities/image-converter.js","ca0827d34be3fe25de07019b753a835411343fea64e1e41215ef67e15db1fe92"],
+  ["utilities/image-converter/canvas.js","852fddeb7cc5d338bc7ed23ebc8753a266b21941b1dffb29cf8f1342a7286afc"],
+  ["utilities/image-converter/image-files.js","ddfe074cd80d4763fc5bdc4bf84f2bba7d4c516747ab25e767d8b7f014e8a17b"],
   ["utilities/image-converter/styles.css","7582f107dd6358b12ec9df9ee90f877a6be73849dce0e1ec6ee08a671161c5e3"],
   ["utilities/registry.js","7e58491d0c186c75cb38f5db57536510da72e04ab3546bdcc0399753af0cdf73"],
 ];
 
-startWorker({ version: "0.1.1", fingerprint: "dacf75fc6e1fc7c5a512f8ff7d55895068c96afce88b5af5e53d049fc5e743aa", assets });
+startWorker({ version: "0.1.2", fingerprint: "00b3dd1796236a0f7e71d585c434ccc2b8c1c85baf2a19001098d3c4881f10d6", assets });

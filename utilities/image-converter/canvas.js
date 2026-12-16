@@ -40,12 +40,12 @@ export async function detectEncoders(signal) {
   }
 }
 
-function fit(width, height, maxWidth, maxHeight) {
-  const scale = Math.min(1, maxWidth / width, maxHeight / height);
-  return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-  };
+export function fit(width, height, maxWidth, maxHeight) {
+  if (width <= maxWidth && height <= maxHeight) return { width, height };
+  if (maxWidth / width <= maxHeight / height) {
+    return { width: maxWidth, height: Math.max(1, Math.round(height * maxWidth / width)) };
+  }
+  return { width: Math.max(1, Math.round(width * maxHeight / height)), height: maxHeight };
 }
 
 const orientationTransforms = [
@@ -102,7 +102,13 @@ export async function convertImage(item, settings, signal) {
   let preview;
   try {
     signal.throwIfAborted();
-    const dimensions = fit(decoded.width, decoded.height, settings.maxWidth, settings.maxHeight);
+    const { width, height } = decoded;
+    const linked = settings.linkedDimensions;
+    // The pair is already rounded. Fitting it as two bounds would apply the
+    // rounding a second time and could change the dimension the user entered.
+    const dimensions = linked
+      ? { width: Math.min(width, linked.width), height: Math.min(height, linked.height) }
+      : fit(width, height, settings.maxWidth, settings.maxHeight);
     const orientation = item.format.orientation;
     draw(canvas, bitmap, dimensions, settings.format, orientation);
     // Draw the preview from the bitmap rather than snapshotting the output canvas.
