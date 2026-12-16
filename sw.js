@@ -145,7 +145,7 @@ const assets = [
   ["app/settings.js","3252bc7381454261a434a088472e7e424aeb4f461d9dca51a242efea2091fb40"],
   ["app/shell.css","d8e0ea78a0ebab08831dff2291baf01152d689872ebaf83d41ce6304c8187b4c"],
   ["app/shell.js","62d358d65357b8a1e021fe43575d1428123c34f09137760c027c9033885483d7"],
-  ["app/version.js","920446543095edbb7427d0dd9186be57003398e926c21458d2d43415372e1b34"],
+  ["app/version.js","a1743f3885f8c22181e28bab338864f18e99f6bcfaa2c3e4b79858a4b8353269"],
   ["assets/app-icon-180.png","059ea566b51432eba00ea618409f25c4d5d4e783a6fd8e0a85e421869f72aade"],
   ["assets/app-icon-192.png","b3b30f745319d87399e4267c962c9dd412badfc7ffbc0d5faeb2d2e186b9105a"],
   ["assets/app-icon-512.png","a345899d2edaa9220d20a6af762c12c6c3660fb5673f359e8bca852912402e98"],
@@ -154,8 +154,9 @@ const assets = [
   ["manifest.webmanifest","0a3a14d205a559c1a083e2fcf2512cd5d03f8abbe85e5304bb105e53fa15e56a"],
   ["ui/checkbox-group.js","29b3b9261e31513aee7dbdf361dfcddba0e4150478eca6255a67313b1f4de0bf"],
   ["ui/chevron.svg","e2579d47e968d07c3158df7d7b03f3f560874895c78af194db53c5ba9fd2ea2d"],
-  ["ui/file-drop.js","f6b43f0461bae6b638157d674bd1ea05e86c311944073c36678ef608342aa10f"],
-  ["ui/icons.svg","0a823503c9011814b79cfa96a2d6ede7442271100d506c082a5b60f3583925af"],
+  ["ui/file-drop.js","d5c386fba13e850d3b754318badaca5e033fdef05833e3edfe1134a2e106863a"],
+  ["ui/icon-button.js","5b611c125c7dd133cac950f22784b4835f5e3ec4980a33603c693ebd2eeeaaa6"],
+  ["ui/icons.svg","cd8cf55b3002a957c6b1b651c61281753f422108eb28751cd0f59755eec71365"],
   ["ui/picklist.js","1b06bbce5db5666e0e3ee08bee9eec3c403868160922665ee845cebc9bf9a44b"],
   ["ui/showcase.css","695a833b0cd5982130447ab1ec777e3f890265441cb1dc1dbecdaf33dd4159e2"],
   ["ui/showcase.html","37f517c9a4dda4981b9634d7b57c549bc56311f0d9b43c43b09eb6443182a387"],
@@ -166,14 +167,14 @@ const assets = [
   ["utilities/image-converter/canvas.js","852fddeb7cc5d338bc7ed23ebc8753a266b21941b1dffb29cf8f1342a7286afc"],
   ["utilities/image-converter/image-files.js","ddfe074cd80d4763fc5bdc4bf84f2bba7d4c516747ab25e767d8b7f014e8a17b"],
   ["utilities/image-converter/styles.css","7582f107dd6358b12ec9df9ee90f877a6be73849dce0e1ec6ee08a671161c5e3"],
-  ["utilities/pdf-tools.js","d02211d259a5be271c22340ea18ba610b70e7383143f999845ebb8fe90d55779"],
+  ["utilities/pdf-tools.js","ea0b335f73e0a1a738b75583d40db973ec65faa19032e7dd0ee94f71b35289b0"],
   ["utilities/pdf-tools/edit.js","8590af620535974511fa5a8034839b141eeea7162c46d44049ae8748615c6298"],
   ["utilities/pdf-tools/jobs.js","b7145fdd93e7f144d30c26268eda748f96ef9ee8842a34d28e89b1e3b40e8d34"],
   ["utilities/pdf-tools/jpeg.js","6e98f57f8bb0e8fe0346e5ee3b1f4db1e084d386ac1f2aa8b5f4db7071ceedb8"],
   ["utilities/pdf-tools/limits.js","5e8faac9f41062228b4e37da963ca36ba62b8ccd0caf7d1ea0fe56ebdbfe9ff3"],
   ["utilities/pdf-tools/preview.js","570c6835b940fee077bc6a9c01af40e073030010993fa962e386c061ff1a5c9c"],
   ["utilities/pdf-tools/results.js","9b2c5f3ef997636606a409426c4522e1e1876b596542ce49cfd945c642ddce02"],
-  ["utilities/pdf-tools/styles.css","9e1d67e4f9f9dc42316bcae5ec43f6bc25dbb7366f37c86dbca30f5bf9460c8c"],
+  ["utilities/pdf-tools/styles.css","ee4e4d07b23d78dc19ce883d2f71f082d9c6d848a47c27fd3feb10fe6c2f19e1"],
   ["utilities/pdf-tools/thumbnails.js","c1d89c44f2144048be2355bae9d90778947ad1a4dc3ff1988f168705dbf89637"],
   ["utilities/pdf-tools/worker.js","c0019697287604c470588e0f220596d04a646adc6819bd1d8b23c36f8102ab7d"],
   ["utilities/registry.js","debe23774b1093692991022cdccc5f51b3ebec3fe9cdf89f6a44c9ec0367d0e1"],
@@ -366,4 +367,4 @@ const assets = [
   ["dev/pdf-validation/vendor/pdfjs-6.5.438/wasm/openjpeg_nowasm_fallback.js","2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3"],
 ];
 
-startWorker({ version: "0.2.0", fingerprint: "f36797e8072540df604e2117a83a55d591e06adf09e1f75d19d0e0a9fe6c3475", assets });
+startWorker({ version: "0.2.1", fingerprint: "864282750f31ed4f38f8aaf5a9ac67233ed025ced9642df246b96711d940b121", assets });

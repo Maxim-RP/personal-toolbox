@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describeToolboxPDF, makeToolboxPDF } from "./pdf-fixtures.mjs";
 import { PDFDocument } from "../dev/pdf-validation/vendor/cantoo-pdf-lib-2.11.1/dist/pdf-lib.esm.min.js";
 
@@ -78,6 +80,125 @@ const instrumentation = `(() => {
   });
 })()`;
 
+async function testPdfMobileLayout(page, wait, files) {
+  const layouts = [320, 375, 390, 430].flatMap((width) => ["light", "dark"].map((theme) => ({ width, theme })));
+  const screenshots = process.env.PDF_UI_SCREENSHOTS;
+  async function setViewport({ width, theme }) {
+    const height = width >= 390 ? 844 : 812;
+    await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+    await page.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+    await page.eval(`new Promise(resolve => requestAnimationFrame(() => { window.scrollTo(0, 0); resolve(); }))`);
+  }
+  async function capture(name) {
+    if (!screenshots) return;
+    await mkdir(screenshots, { recursive: true });
+    await page.eval("window.scrollTo(0, 0)");
+    const clip = await page.eval(`({
+      x: 0, y: 0, width: innerWidth,
+      height: Math.ceil(document.querySelector(".pdf-tools").getBoundingClientRect().bottom + 16),
+      scale: 0.5,
+    })`);
+    const { data } = await page.cdp("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: true });
+    await writeFile(join(screenshots, `${name}.png`), Buffer.from(data, "base64"));
+  }
+  async function key(key, code, windowsVirtualKeyCode) {
+    const text = key === " " ? " " : "";
+    await page.cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code, windowsVirtualKeyCode, text });
+    await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode });
+  }
+  await setViewport(layouts[0]);
+  assert.deepEqual(await page.eval(`[
+    document.getElementById("pdf-page-options").open, document.getElementById("pdf-compression").open,
+    document.getElementById("pdf-page-summary").textContent, document.getElementById("pdf-compression-summary").textContent,
+    document.getElementById("pdf-input").hidden, document.getElementById("pdf-add").textContent.trim(),
+    document.getElementById("pdf-run").textContent,
+  ]`), [false, false, "All pages", "None", true, "Add PDF documents", "Merge PDF"]);
+  await page.eval(`(() => {
+    document.getElementById("pdf-input").addEventListener("click", event => {
+      event.preventDefault();
+      window.pdfPickerActivation = navigator.userActivation.isActive;
+    }, { once: true });
+  })()`);
+  for (let step = 0; step < 8 && await page.eval("document.activeElement.id") !== "pdf-add"; step++) {
+    await key("Tab", "Tab", 9);
+  }
+  assert.deepEqual(await page.eval(`[
+    document.activeElement.id,
+    document.activeElement.matches(":focus-visible"),
+    getComputedStyle(document.activeElement).outlineStyle,
+  ]`), ["pdf-add", true, "solid"]);
+  await key(" ", "Space", 32);
+  assert.equal(await page.eval("window.pdfPickerActivation"), true);
+  await page.eval("document.activeElement.blur()");
+
+  await add(page, wait, files, 2);
+  assert.equal(await page.eval(`document.querySelectorAll(".pdf-page").length`), 0);
+  assert.equal(await page.eval('window.pdfWorkers.some(({ url }) => url.includes("pdf.worker.min.mjs"))'), false);
+  assert.equal(await page.eval(`document.getElementById("pdf-page-document").checkVisibility()`), false);
+  const assertLayout = () => page.eval(`(() => {
+    const documents = [...document.querySelectorAll(".pdf-doc")];
+    const controls = [...document.querySelectorAll(".pdf-tools :is(button, summary, select, .pt-choice)")]
+      .filter(control => control.checkVisibility());
+    const run = document.getElementById("pdf-run").getBoundingClientRect();
+    const area = document.querySelector(".pdf-submit").getBoundingClientRect();
+    return {
+      fits: document.documentElement.scrollWidth <= innerWidth,
+      oneRow: documents.every(row => new Set([...row.querySelectorAll("button")]
+        .map(button => button.getBoundingClientRect().top)).size === 1),
+      controlsFit: controls.every(control => {
+        const rect = control.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && rect.width >= 44 && rect.height >= 44;
+      }),
+      iconsNamed: [...document.querySelectorAll(".pdf-row-actions button")].every(button =>
+        button.getAttribute("aria-label") && button.querySelector('svg[aria-hidden="true"]') && !button.textContent.trim()),
+      primary: run.width === area.width && run.height >= 56,
+    };
+  })()`);
+  const expected = { fits: true, oneRow: true, controlsFit: true, iconsNamed: true, primary: true };
+  for (const layout of layouts) {
+    await setViewport(layout);
+    assert.deepEqual(await assertLayout(), expected, `${layout.width}px ${layout.theme} collapsed`);
+    if (layout.width === 320 && layout.theme === "light") {
+      assert.equal(await page.eval(`(() => {
+        const title = document.querySelector(".pdf-doc:last-child strong");
+        return title.scrollWidth > title.clientWidth && title.title.endsWith("very long filename.pdf");
+      })()`), true);
+      await capture("pdf-tools-320-light");
+    }
+    if (layout.width === 375 && layout.theme === "dark") await capture("pdf-tools-375-dark");
+  }
+
+  await page.eval(`document.querySelector('button[aria-label="Move down Project brief.pdf"]').focus()`);
+  await key(" ", "Space", 32);
+  assert.match(await page.eval('document.querySelector(".pdf-doc:first-child strong").textContent'), /Appendix/);
+  assert.equal(await page.eval('document.activeElement.getAttribute("aria-label")'), "Move up Project brief.pdf");
+  await key(" ", "Space", 32);
+  assert.match(await page.eval('document.querySelector(".pdf-doc:first-child strong").textContent'), /Project brief/);
+  await click(page, "#pdf-page-options summary");
+  await wait(() => page.eval('document.querySelectorAll(".pdf-thumbnail span[hidden]").length === 2'), "visible PDF page previews");
+  assert.ok(await page.eval('[...document.querySelectorAll(".pdf-page .pt-choice input")].every(input => input.checked)'));
+  for (const layout of layouts) {
+    await setViewport(layout);
+    assert.deepEqual(await assertLayout(), expected, `${layout.width}px ${layout.theme} expanded`);
+    if (layout.width === 390 && layout.theme === "light") await capture("pdf-tools-390-page-options");
+  }
+  await click(page, ".pdf-page .pt-choice input");
+  await click(page, "#pdf-page-options summary");
+  await wait(() => page.eval('document.querySelectorAll(".pdf-page").length === 0'), "collapsed thumbnails are released");
+  assert.equal(await page.eval('document.getElementById("pdf-page-summary").textContent'), "2 pages selected");
+  await click(page, "#pdf-compression summary");
+  await select(page, "#pdf-preset", "balanced");
+  await click(page, "#pdf-compression summary");
+  assert.equal(await page.eval('document.getElementById("pdf-compression-summary").textContent'), "Balanced");
+  await setViewport(layouts.at(-1));
+  assert.deepEqual(await assertLayout(), expected);
+  await capture("pdf-tools-430-selected-options");
+  await select(page, "#pdf-preset", "none");
+  for (const [name] of files) await click(page, `button[aria-label=${JSON.stringify("Remove " + name)}]`);
+  assert.equal(await page.eval('document.activeElement.id'), "pdf-add");
+  console.log("PASS PDF layouts at 320, 375, 390 and 430 CSS px in both themes, keyboard picker, 44 px controls, and collapsed summaries");
+}
+
 export async function testPdfUI(page, subpath, wait, saveFile) {
   const alpha = await makeToolboxPDF(["Alpha", "Beta"], true);
   const gamma = await makeToolboxPDF(["Gamma"], true);
@@ -87,13 +208,12 @@ export async function testPdfUI(page, subpath, wait, saveFile) {
   await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: instrumentation });
   await page.open(subpath + route);
   await wait(() => page.eval('Boolean(document.getElementById("pdf-input"))'), "PDF Tools mounted");
-  assert.deepEqual(await page.eval('[document.getElementById("pdf-page-options").open, document.getElementById("pdf-compression").open, document.getElementById("pdf-preset").value]'), [false, false, "none"]);
-  for (const [width, theme] of [[320, "dark"], [375, "light"]]) {
-    await page.cdp("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 2, mobile: true });
-    await page.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
-    assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"));
-  }
+  await testPdfMobileLayout(page, wait, [
+    encode("Project brief.pdf", alpha),
+    encode("Appendix with reference drawings, diagrams and a very long filename.pdf", gamma),
+  ]);
 
+  const workerCount = await page.eval("window.pdfWorkers.length");
   await add(page, wait, [a], 1);
   await add(page, wait, [b, ["unreadable.pdf", "bm90IGEgcGRm"]], 2);
   assert.match(await page.eval('document.getElementById("pdf-errors").textContent'), /unreadable\.pdf.*PDF header/);
@@ -112,7 +232,7 @@ export async function testPdfUI(page, subpath, wait, saveFile) {
   assert.deepEqual(merged.imageHashes, [
     ...(await describeToolboxPDF(alpha)).imageHashes, ...(await describeToolboxPDF(gamma)).imageHashes,
   ].sort());
-  assert.equal(await page.eval('window.pdfWorkers.some(({ url }) => url.includes("pdf.worker.min.mjs"))'), false);
+  assert.equal(await page.eval(`window.pdfWorkers.slice(${workerCount}).some(({ url }) => url.includes("pdf.worker.min.mjs"))`), false);
   assert.equal(await page.eval('document.activeElement.id'), "pdf-result-title");
 
   await page.eval(`(() => {
@@ -139,6 +259,7 @@ export async function testPdfUI(page, subpath, wait, saveFile) {
   await click(page, 'button[aria-label="Rotate page 2 clockwise"]');
   await click(page, 'button[aria-label="Remove page 1"]');
   await select(page, "#pdf-operation", "extract");
+  assert.equal(await page.eval('document.getElementById("pdf-run").textContent'), "Extract pages");
   await click(page, "#pdf-compression summary");
   await select(page, "#pdf-preset", "lossless");
   await page.eval('window.shareBehavior = "unsupported"');
@@ -146,6 +267,7 @@ export async function testPdfUI(page, subpath, wait, saveFile) {
   assert.deepEqual(extracted.pages.map(({ text, rotation }) => [text, rotation]), [["Gamma", 0], ["Beta", 180]]);
   assert.ok(await page.eval('document.querySelector(".pdf-share").hidden && !document.querySelector(".pdf-download").hidden'));
   await select(page, "#pdf-operation", "split");
+  assert.equal(await page.eval('document.getElementById("pdf-run").textContent'), "Split PDF");
   const split = await outputs(page, wait, 2);
   assert.deepEqual(split.map(({ pages }) => pages.map(({ text }) => text)), [["Gamma"], ["Beta"]]);
   assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"));

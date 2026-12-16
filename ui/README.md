@@ -43,7 +43,7 @@ Load `ui.css` on the utility page. Resolve the URL relative to that page so it w
 | `.pt-empty` | Explain why content is absent and provide a recovery action when applicable. |
 | `.pt-dialog` | Use native `dialog` with a visible heading referenced by `aria-labelledby`. Open it with `showModal()`. Give initial focus to a safe control, provide an explicit close action, and allow Escape. A `form method="dialog"` can return the chosen button’s value. When a dialog is reused, reset its `returnValue` before opening. |
 | `.pt-privacy` | Use for a factual, utility-specific explanation of how user data is handled. |
-| `.pt-icon` | Size a local SVG icon. Use `<svg class="pt-icon" aria-hidden="true"><use href="../ui/icons.svg#file"/></svg>` inside a labeled parent. The sprite has `toolbox`, `upload`, `file`, `close`, `inbox`, and `lock` symbols. |
+| `.pt-icon` | Size a local SVG icon. Use `<svg class="pt-icon" aria-hidden="true"><use href="../ui/icons.svg#file"/></svg>` inside a labeled parent. The sprite includes `toolbox`, `upload`, `file`, `close`, `inbox`, `lock`, `plus`, `arrow-up`, `arrow-down`, `rotate-clockwise`, and `chevron-down`. |
 
 ## Choosing a control
 
@@ -112,6 +112,10 @@ Initialize selections with native `checked` attributes. `getSelectedValues()` re
 
 The panel opens in the page flow and stays open while users select. Done and Escape close it and return focus to the trigger. The trigger can also toggle it closed. Native Tab navigation is available throughout, and long lists scroll inside the option area.
 
+## Icon buttons
+
+`createIconButton(icon, label)` from [icon-button.js](icon-button.js) creates a native button using the shared focus and touch-target styles. Pass an action label such as `Move page 2 up` and bind a click handler. Use native `disabled` for unavailable actions. `createIcon(icon)` creates a decorative SVG for controls that already have a text label.
+
 ## File selection API
 
 ```js
@@ -123,6 +127,8 @@ const unbind = bindFileDrop(dropZone, fileInput, (files) => {
 ```
 
 `bindFileDrop(zone, input, onFiles)` accepts a drop target, a native `input[type="file"]`, and a callback that receives a nonempty `File[]` from either the picker or the drop target. It sets `data-dragging` on the zone while an enabled file target is active. The native picker stays visible and operable without the module. For a picker-only experience, listen for `change` on the input directly.
+
+Use `bindFilePicker(button, zone, input, onFiles)` for a native button with a custom label such as **Add PDF documents**. Give the button visible text and the shared `pt-button` class. Set `hidden` on the file input so the browser's filename display is out of the layout. The button opens the chooser synchronously and the same callback handles drops. When the control is unavailable, disable both the button and input.
 
 The input controls picker options such as `accept` and `multiple`. The utility must validate type, count, size, and content for both sources. Drops are passed through as received so the utility can explain unsupported files or counts. Dropping does not update `input.files`. Use the callback for processing and any file list. If the same file can be selected again, clear `input.value` after accepting or removing it. Call the returned `unbind()` if the utility tears down or remounts this UI.
 

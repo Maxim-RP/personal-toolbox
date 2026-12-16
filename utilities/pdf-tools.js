@@ -1,4 +1,5 @@
-import { bindFileDrop } from "../ui/file-drop.js";
+import { bindFilePicker } from "../ui/file-drop.js";
+import { createIcon, createIconButton } from "../ui/icon-button.js";
 import { runWorker } from "./pdf-tools/jobs.js";
 import { limits } from "./pdf-tools/limits.js";
 import { observeThumbnails } from "./pdf-tools/thumbnails.js";
@@ -7,7 +8,7 @@ import { showResults, size } from "./pdf-tools/results.js";
 const stylesheet = new URL("./pdf-tools/styles.css", import.meta.url);
 
 const modes = {
-  merge: "Merge PDFs",
+  merge: "Merge PDF",
   extract: "Extract pages",
   split: "Split PDF",
 };
@@ -18,15 +19,12 @@ const presets = {
   small: { mode: "images", edge: 1200, quality: 0.65 },
 };
 
-function button(text, label, action, signal, disabled = false) {
-  const control = document.createElement("button");
-  control.type = "button";
-  control.className = "pt-button";
-  control.textContent = text;
-  control.setAttribute("aria-label", label);
-  control.disabled = disabled;
-  control.addEventListener("click", action, { signal });
-  return control;
+function actionButton(icon, label, action, signal, disabled = false) {
+  const button = createIconButton(icon, label);
+  button.classList.add("pt-button--text");
+  button.disabled = disabled;
+  button.addEventListener("click", action, { signal });
+  return button;
 }
 
 function move(list, index, offset) {
@@ -38,19 +36,17 @@ export function mount(container) {
   const root = document.createElement("div");
   root.className = "pdf-tools pt-stack";
   root.innerHTML = `
-    <section class="pt-card pt-stack" aria-labelledby="pdf-documents-title">
+    <section class="pt-card pt-stack pdf-document-panel" id="pdf-document-panel" aria-labelledby="pdf-documents-title">
       <h2 id="pdf-documents-title">Documents</h2>
-      <div class="pt-drop-zone pt-stack">
-        <label for="pdf-input">Add PDF documents</label>
-        <input id="pdf-input" class="pt-file-input" type="file" accept=".pdf,application/pdf" multiple
-          aria-describedby="pdf-input-help">
+      <div class="pdf-add">
+        <button id="pdf-add" class="pt-button" type="button" aria-describedby="pdf-input-help">Add PDF documents</button>
+        <input id="pdf-input" type="file" accept=".pdf,application/pdf" multiple hidden>
         <p id="pdf-input-help" class="pt-small pt-muted">Up to 8 files, 60 pages and 24 MiB total.</p>
       </div>
-      <ol class="pt-file-list" id="pdf-documents" aria-label="Document order" role="list"></ol>
-      <p class="pt-muted" id="pdf-empty">Add PDFs to get started.</p>
+      <ol class="pt-file-list" id="pdf-documents" aria-label="Document order" role="list" hidden></ol>
     </section>
-    <details class="pt-card" id="pdf-page-options">
-      <summary>Page options</summary>
+    <details class="pt-card pdf-disclosure" id="pdf-page-options">
+      <summary><span>Page options</span><span class="pt-small pt-muted" id="pdf-page-summary">All pages</span></summary>
       <div class="pt-stack pdf-option-body">
         <label class="pt-field">Output
           <select id="pdf-operation" class="pt-control">
@@ -59,9 +55,8 @@ export function mount(container) {
             <option value="split">Split into separate PDFs</option>
           </select>
         </label>
-        <p class="pt-muted pt-small" id="pdf-page-help">Choose which pages to include, and arrange or rotate them within each document.</p>
         <label class="pt-field">Pages from
-          <select id="pdf-page-document" class="pt-control" aria-describedby="pdf-page-help"></select>
+          <select id="pdf-page-document" class="pt-control"></select>
         </label>
         <div class="pt-cluster" id="pdf-page-actions">
           <button type="button" class="pt-button pt-button--text" id="pdf-select-all">Select all pages</button>
@@ -71,8 +66,8 @@ export function mount(container) {
         <ol class="pt-file-list" id="pdf-pages" aria-label="Page order" role="list"></ol>
       </div>
     </details>
-    <details class="pt-card" id="pdf-compression">
-      <summary>Compression</summary>
+    <details class="pt-card pdf-disclosure" id="pdf-compression">
+      <summary><span>Compression</span><span class="pt-small pt-muted" id="pdf-compression-summary">None</span></summary>
       <div class="pt-stack pdf-option-body">
         <label class="pt-field">Compression preset
           <select id="pdf-preset" class="pt-control" aria-describedby="pdf-preset-help">
@@ -93,12 +88,10 @@ export function mount(container) {
         </div>
       </div>
     </details>
-    <div class="pt-stack">
+    <div class="pt-stack pdf-submit">
       <p class="pt-status pt-status--warning" id="pdf-feature-warning" hidden></p>
-      <div class="pt-cluster">
-        <button type="button" id="pdf-run" class="pt-button pt-button--primary" disabled>Merge PDFs</button>
-        <button type="button" id="pdf-cancel" class="pt-button" hidden>Cancel</button>
-      </div>
+      <button type="button" id="pdf-run" class="pt-button pt-button--primary" disabled>Merge PDF</button>
+      <button type="button" id="pdf-cancel" class="pt-button" hidden>Cancel</button>
       <p class="pt-status" id="pdf-status" role="status" aria-atomic="true" hidden></p>
       <ul class="pt-stack pdf-errors" id="pdf-errors" aria-label="Files that could not be added" hidden></ul>
     </div>
@@ -127,14 +120,17 @@ export function mount(container) {
   const pages = field("pages");
   const source = field("page-document");
   const picker = field("input");
+  const add = field("add");
+  add.prepend(createIcon("plus"));
+  for (const summary of root.querySelectorAll(".pdf-disclosure > summary")) summary.append(createIcon("chevron-down"));
   const options = field("page-options");
   const selectPreset = field("preset");
   const selectOperation = field("operation");
   const status = field("status");
   const run = field("run");
 
-  function announce(message, tone = "") {
-    status.className = tone ? `pt-status pt-status--${tone}` : "pt-status";
+  function announce(message, tone = "", quiet = false) {
+    status.className = quiet ? "pdf-announcement" : tone ? `pt-status pt-status--${tone}` : "pt-status";
     status.hidden = !message;
     status.textContent = message;
   }
@@ -177,11 +173,15 @@ export function mount(container) {
     const sections = groups();
     run.textContent = modes[selectOperation.value];
     run.disabled = Boolean(job) || !sections.length;
-    picker.disabled = Boolean(job) || entries.length >= limits.files;
+    add.disabled = picker.disabled = Boolean(job) || entries.length >= limits.files;
     selectPreset.disabled = Boolean(job);
     for (const id of ["quality", "edge", "gray"]) field(id).disabled = Boolean(job);
     field("cancel").hidden = !job;
-    field("empty").hidden = Boolean(entries.length);
+    documents.hidden = !entries.length;
+    const total = entries.reduce((sum, entry) => sum + entry.pageCount, 0);
+    const selected = sections.reduce((sum, section) => sum + section.length, 0);
+    field("page-summary").textContent = selected === total ? "All pages" :
+      `${selected} ${selected === 1 ? "page" : "pages"} selected`;
     const features = featuresFor(sections);
     const warning = field("feature-warning");
     warning.hidden = !features.length;
@@ -209,32 +209,36 @@ export function mount(container) {
     documents.replaceChildren(...entries.map((entry, index) => {
       const row = document.createElement("li");
       row.className = "pt-file-item pdf-doc";
+      const details = document.createElement("div");
+      details.className = "pt-file-item__details";
       const title = document.createElement("strong");
       title.textContent = `${index + 1}. ${entry.file.name}`;
+      title.title = entry.file.name;
       const meta = document.createElement("p");
       meta.className = "pt-muted pt-small";
       meta.textContent = `${size(entry.file.size)} · ${entry.pageCount} ${entry.pageCount === 1 ? "page" : "pages"}`;
       const actions = document.createElement("div");
-      actions.className = "pt-cluster";
+      actions.className = "pdf-row-actions";
       function reorder(offset) {
         move(entries, index, offset);
         changePlan();
         renderDocuments(entry.id);
-        announce(`Moved ${entry.file.name} to position ${index + offset + 1}.`);
+        announce(`Moved ${entry.file.name} to position ${index + offset + 1}.`, "", true);
       }
-      const up = button("Move up", `Move up ${entry.file.name}`, () => reorder(-1), rows.signal, Boolean(job) || index === 0);
-      const down = button("Move down", `Move down ${entry.file.name}`, () => reorder(1), rows.signal,
+      const up = actionButton("arrow-up", `Move up ${entry.file.name}`, () => reorder(-1), rows.signal, Boolean(job) || index === 0);
+      const down = actionButton("arrow-down", `Move down ${entry.file.name}`, () => reorder(1), rows.signal,
         Boolean(job) || index === entries.length - 1);
-      const remove = button("Remove", `Remove ${entry.file.name}`, () => {
+      const remove = actionButton("close", `Remove ${entry.file.name}`, () => {
         entries.splice(index, 1);
         changePlan();
         const neighbor = entries[Math.min(index, entries.length - 1)];
         renderDocuments(neighbor?.id);
-        if (!neighbor) picker.focus();
-        announce(`Removed ${entry.file.name}.`);
+        if (!neighbor) add.focus();
+        announce(`Removed ${entry.file.name}.`, "", true);
       }, rows.signal, Boolean(job));
       actions.append(up, down, remove);
-      row.append(title, meta, actions);
+      details.append(title, meta);
+      row.append(details, actions);
       if (entry.id === refocus) queueMicrotask(() => (up.disabled ? down.disabled ? remove : down : up).focus());
       return row;
     }));
@@ -280,28 +284,28 @@ export function mount(container) {
       checkbox.addEventListener("change", () => { page.selected = checkbox.checked; changePlan(); }, { signal: pageRows.signal });
       label.append(checkbox, `Page ${page.index + 1}${page.rotation ? ` · rotated ${page.rotation}°` : ""}`);
       const actions = document.createElement("div");
-      actions.className = "pt-cluster";
+      actions.className = "pdf-row-actions";
       function reorder(offset) {
         move(entry.pages, index, offset);
         changePlan();
         renderPages(page.index);
-        announce(`Moved page ${page.index + 1} to position ${index + offset + 1}.`);
+        announce(`Moved page ${page.index + 1} to position ${index + offset + 1}.`, "", true);
       }
       actions.append(
-        button("Up", `Move page ${page.index + 1} up`, () => reorder(-1), pageRows.signal, Boolean(job) || index === 0),
-        button("Down", `Move page ${page.index + 1} down`, () => reorder(1), pageRows.signal, Boolean(job) || index === entry.pages.length - 1),
-        button("Rotate", `Rotate page ${page.index + 1} clockwise`, () => {
+        actionButton("arrow-up", `Move page ${page.index + 1} up`, () => reorder(-1), pageRows.signal, Boolean(job) || index === 0),
+        actionButton("arrow-down", `Move page ${page.index + 1} down`, () => reorder(1), pageRows.signal, Boolean(job) || index === entry.pages.length - 1),
+        actionButton("rotate-clockwise", `Rotate page ${page.index + 1} clockwise`, () => {
           page.rotation = (page.rotation + 90) % 360;
           changePlan();
           renderPages(page.index);
-          announce(`Page ${page.index + 1} rotated ${page.rotation}°.`);
+          announce(`Page ${page.index + 1} rotated ${page.rotation}°.`, "", true);
         }, pageRows.signal, Boolean(job)),
-        button("Remove", `Remove page ${page.index + 1}`, () => {
+        actionButton("close", `Remove page ${page.index + 1}`, () => {
           entry.pages.splice(index, 1);
           changePlan();
           renderPages(entry.pages[Math.min(index, entry.pages.length - 1)]?.index);
           if (!entry.pages.length) source.focus();
-          announce(`Removed page ${page.index + 1}.`);
+          announce(`Removed page ${page.index + 1}.`, "", true);
         }, pageRows.signal, Boolean(job)),
       );
       info.append(label, actions);
@@ -325,6 +329,7 @@ export function mount(container) {
 
   async function runAction(message, work) {
     if (job) return;
+    const focused = document.activeElement;
     const controller = new AbortController();
     job = controller;
     refreshControls();
@@ -345,14 +350,16 @@ export function mount(container) {
         refreshControls();
         renderDocuments();
         if (controller.signal.aborted) {
-          if (run.disabled) picker.focus();
+          if (run.disabled) add.focus();
           else run.focus();
+        } else if (focused === add && document.activeElement === document.body) {
+          (add.disabled ? run : add).focus({ preventScroll: true });
         }
       }
     }
   }
 
-  const unbindDrop = bindFileDrop(picker.closest(".pt-drop-zone"), picker, (files) => {
+  const unbindDrop = bindFilePicker(add, field("document-panel"), picker, (files) => {
     picker.value = "";
     void runAction("Reading PDFs…", async (jobSignal) => {
       const errors = field("errors");
@@ -383,7 +390,7 @@ export function mount(container) {
         }
       }
       announce(added ? `Added ${added} ${added === 1 ? "document" : "documents"}.` : "No PDFs were added.",
-        added ? "success" : "warning");
+        added ? "success" : "warning", added > 0 && errors.hidden);
     });
   });
   options.addEventListener("toggle", () => { if (!job) renderPages(); }, { signal });
@@ -395,7 +402,7 @@ export function mount(container) {
       for (const page of entry.pages) page.selected = selected;
       changePlan();
       renderPages();
-      announce(selected ? "Selected all pages in this document." : "Cleared page selection for this document.");
+      announce(selected ? "Selected all pages in this document." : "Cleared page selection for this document.", "", true);
     }, { signal });
   }
 
@@ -407,6 +414,7 @@ export function mount(container) {
     custom: "Choose the maximum edge and quality for eligible images.",
   };
   function updatePreset() {
+    field("compression-summary").textContent = selectPreset.selectedOptions[0].textContent;
     field("preset-help").textContent = presetHelp[selectPreset.value];
     field("custom").hidden = selectPreset.value !== "custom";
   }
@@ -439,7 +447,7 @@ export function mount(container) {
       releaseResults = showResults(field("output"), outputs, { name, inputBytes, features, gray: settings.gray });
       field("result").hidden = false;
       field("result-title").focus();
-      announce(`Created ${outputs.length === 1 ? "1 PDF" : `${outputs.length} PDFs`}.`, "success");
+      announce(`Created ${outputs.length === 1 ? "1 PDF" : `${outputs.length} PDFs`}.`, "success", true);
     });
   }, { signal });
 

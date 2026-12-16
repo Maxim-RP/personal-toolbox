@@ -48,3 +48,16 @@ export function bindFileDrop(zone, input, onFiles) {
     clearDrag();
   };
 }
+
+/** Let a native button open a file input without exposing the browser's filename display. */
+export function bindFilePicker(button, zone, input, onFiles) {
+  const unbindDrop = bindFileDrop(zone, input, onFiles);
+  function open() {
+    if (!input.disabled) input.click();
+  }
+  button.addEventListener("click", open);
+  return () => {
+    button.removeEventListener("click", open);
+    unbindDrop();
+  };
+}
