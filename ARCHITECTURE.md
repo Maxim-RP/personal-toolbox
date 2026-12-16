@@ -101,3 +101,9 @@ Dependency discovery covers the repository's literal ES imports, `new URL(..., i
 ## Image Converter
 
 Image Converter v0.1 is the first registered utility. It checks image headers before native decode and processes a single decoded image at a time to bound memory use. Result thumbnails use small canvases, which work under the current image CSP. Download links use transient object URLs. See [Image Converter](utilities/image-converter/README.md) for format support and limits.
+
+## PDF Tools
+
+PDF Tools is registered as an independent utility. Its editing worker loads Cantoo pdf-lib 2.11.1 on demand and operates on local file bytes. A separate, lazy PDF.js 6.5.438 display worker renders small canvas previews for visible pages. The default merge leaves image streams intact. Optional image processing is bounded and replaces eligible streams without changing the page drawing operations. The two exact browser distributions are the approved runtime dependency exception for this utility.
+
+The pinned assets are shared with the experimental harness under `dev/pdf-validation/vendor/`. The production release generator admits only the runtime paths named in the vendor checksum manifest and verifies their upstream hashes. Maintained code references the library entries and specific resource directories. The release scanner expands those directories from the manifest because PDF.js computes CMap, font, and decoder filenames at runtime. Both offline workers use the same MIME and SHA-256 response checks, with distinct scope-specific caches. The production inventory excludes harness pages, fixture code, licenses, and source archives. See the [utility guide](utilities/pdf-tools/README.md) for limits, iPhone acceptance, and the harness retirement plan.

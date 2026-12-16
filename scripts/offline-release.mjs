@@ -2,9 +2,16 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
+import pdfVendor from "../dev/pdf-validation/vendor/upstream.json" with { type: "json" };
 import { appVersion } from "../app/version.js";
 import { releaseVersionPattern, supportsAsset } from "../offline/worker-source.js";
 import { utilities } from "../utilities/registry.js";
+
+const vendorRoot = "dev/pdf-validation/vendor/";
+const vendorAssets = new Map(Object.entries(pdfVendor).flatMap(([bundle, { files }]) =>
+  Object.entries(files).filter(([path]) => /\.(?:js|mjs|bcmap|pfb|ttf)$/.test(path))
+    .map(([path, expected]) => [`${vendorRoot}${bundle}/${path}`, expected])));
+const vendorDirectories = new Set([...vendorAssets.keys()].map((path) => posix.dirname(path) + "/"));
 
 // Explicit inventory for the app and showcase. Keep tooling and fixtures out.
 export const assetPaths = [
@@ -35,7 +42,18 @@ export const assetPaths = [
   "utilities/image-converter/canvas.js",
   "utilities/image-converter/image-files.js",
   "utilities/image-converter/styles.css",
+  "utilities/pdf-tools.js",
+  "utilities/pdf-tools/edit.js",
+  "utilities/pdf-tools/jobs.js",
+  "utilities/pdf-tools/jpeg.js",
+  "utilities/pdf-tools/limits.js",
+  "utilities/pdf-tools/preview.js",
+  "utilities/pdf-tools/results.js",
+  "utilities/pdf-tools/styles.css",
+  "utilities/pdf-tools/thumbnails.js",
+  "utilities/pdf-tools/worker.js",
   "utilities/registry.js",
+  ...vendorAssets.keys(),
 ];
 
 const workerSource = "offline/worker-source.js";
@@ -50,7 +68,14 @@ async function readAsset(path) {
   if (!(await lstat(url)).isFile()) throw new Error(`Not a regular asset: ${path}`);
   const bytes = await readFile(url);
   if (!bytes.length) throw new Error(`Empty asset: ${path}`);
-  if (!path.endsWith(".png") && bytes.includes("\r\n")) throw new Error(`Save the release asset with LF line endings: ${path}`);
+  const upstream = vendorAssets.get(path);
+  if (upstream) {
+    if (bytes.length !== upstream.bytes || hash(bytes) !== upstream.sha256) {
+      throw new Error(`PDF vendor checksum mismatch: ${path}`);
+    }
+  } else if (!path.endsWith(".png") && bytes.includes("\r\n")) {
+    throw new Error(`Save the release asset with LF line endings: ${path}`);
+  }
   return bytes;
 }
 
@@ -86,7 +111,8 @@ function references(path, bytes) {
 export async function inspectInventory(paths = assetPaths) {
   const contents = new Map();
   for (const path of paths) {
-    if (!assetPathPattern.test(path) || posix.normalize(path) !== path || !supportsAsset(path)) {
+    if ((!assetPathPattern.test(path) && !vendorAssets.has(path)) ||
+        posix.normalize(path) !== path || !supportsAsset(path)) {
       throw new Error(`Invalid production asset path: ${path}`);
     }
     if (contents.has(path)) throw new Error(`Duplicate production asset: ${path}`);
@@ -98,9 +124,17 @@ export async function inspectInventory(paths = assetPaths) {
     if (discovered.has(path) || path === workerEntry) return;
     if (!contents.has(path)) throw new Error(`Missing production asset ${path} (referenced by ${from})`);
     discovered.add(path);
+    if (vendorAssets.has(path)) return;
     for (const reference of references(path, contents.get(path))) {
       const target = localPath(path, reference);
-      if (target) visit(target, path);
+      if (!target) continue;
+      if (vendorDirectories.has(target)) {
+        for (const asset of vendorAssets.keys()) {
+          if (posix.dirname(asset) + "/" === target) visit(asset, path);
+        }
+      } else {
+        visit(target, path);
+      }
     }
   }
   visit("index.html", "the app entry");

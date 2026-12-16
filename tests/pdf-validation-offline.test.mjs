@@ -7,7 +7,7 @@ test("the checked-in PDF validation release reproduces independently of producti
   const { assets, generated } = await checkRelease();
   for (const [path, sha256] of assets) {
     assert.match(sha256, /^[a-f0-9]{64}$/);
-    assert.ok(!assetPaths.includes(`dev/pdf-validation/${path}`), path);
+    assert.equal(assetPaths.includes(`dev/pdf-validation/${path}`), path.startsWith("vendor/"), path);
     assert.ok(!path.startsWith("/") && !path.includes("../"), path);
   }
   assert.ok(!assets.some(([path]) => path === "sw.js"), "The browser installs the worker separately.");

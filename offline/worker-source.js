@@ -1,9 +1,13 @@
 const assetTypes = {
+  bcmap: /^application\/octet-stream$/,
   css: /^text\/css$/,
   html: /^text\/html$/,
   js: /^(?:application|text)\/(?:java|ecma)script$/,
+  mjs: /^(?:application|text)\/(?:java|ecma)script$/,
+  pfb: /^(?:application\/(?:octet-stream|x-font-type1)|font\/type1)$/,
   png: /^image\/png$/,
   svg: /^image\/svg\+xml$/,
+  ttf: /^(?:application\/(?:octet-stream|x-font-ttf|font-sfnt)|font\/ttf)$/,
   webmanifest: /^application\/(?:manifest\+json|json)$/,
 };
 

@@ -1,0 +1,49 @@
+.pdf-tools summary {
+  cursor: pointer;
+  font-weight: var(--pt-weight-bold);
+  min-block-size: var(--pt-control-size);
+  align-content: center;
+}
+
+.pdf-tools .pdf-option-body {
+  margin-block-start: var(--pt-space-3);
+}
+
+.pdf-tools .pdf-doc {
+  display: grid;
+  gap: var(--pt-space-2);
+}
+
+.pdf-tools .pdf-doc strong,
+.pdf-tools .pdf-errors li {
+  overflow-wrap: anywhere;
+}
+
+.pdf-tools .pdf-page {
+  display: grid;
+  grid-template-columns: minmax(0, 5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--pt-space-3);
+}
+
+.pdf-tools .pdf-thumbnail {
+  display: grid;
+  justify-items: center;
+  min-block-size: 4rem;
+  padding: var(--pt-space-1);
+  background: var(--pt-surface-subtle);
+  border-radius: var(--pt-radius-control);
+}
+
+.pdf-tools .pdf-thumbnail canvas {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.pdf-tools .pdf-thumbnail canvas[hidden] {
+  display: none;
+}
+
+.pdf-tools .pdf-result input {
+  inline-size: min(100%, 28rem);
+}

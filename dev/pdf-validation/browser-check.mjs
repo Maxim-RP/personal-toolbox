@@ -19,7 +19,7 @@ const validationFiles = release.assets.map(([path]) => `dev/pdf-validation/${pat
 
 // Copy the actual checkout bytes, including both checked-in workers. The server
 // serves files from disk and never generates a worker, shared asset or HTML page.
-await Promise.all([...productionAssets, "sw.js", "dev/pdf-validation/sw.js", ...validationFiles].map(async (path) => {
+await Promise.all([...new Set([...productionAssets, "sw.js", "dev/pdf-validation/sw.js", ...validationFiles])].map(async (path) => {
   const target = join(staticRoot, path);
   await mkdir(dirname(target), { recursive: true });
   await copyFile(new URL(path, repo), target);
@@ -394,11 +394,13 @@ try {
   assert.deepEqual(new Set(await cachedURLs(production, prodCache)), new Set(productionURLs));
 
   const page = await tab();
+  const harnessRequests = requests.length;
   await page.open();
   assert.equal(await controller(page), productionWorker, "Expected ancestor control before validation setup.");
   assert.equal(await page.eval('document.getElementById("offline-status").textContent'), "");
   assert.match(await page.eval('document.querySelector("main > p").textContent'), /Experimental harness.*synthetic PDFs only/);
-  assert.ok(requests.every((path) => !path.includes("/vendor/")), "PDF libraries were requested before opening the validation workflow.");
+  assert.ok(requests.slice(harnessRequests).every((path) => !path.includes("/vendor/")),
+    "The validation page requested PDF libraries before opening the workflow.");
   const expectedHeaders = {
     "vendor/cantoo-pdf-lib-2.11.1/dist/pdf-lib.esm.min.js": "application/javascript",
     "vendor/pdfjs-6.5.438/legacy/build/pdf.worker.min.mjs": "text/javascript",
@@ -542,7 +544,7 @@ try {
   await productionOffline.open(`${project}#/`);
   await until(() => productionOffline.eval('document.querySelector("main h1")?.textContent === "Utility catalog"'),
     "offline production catalog");
-  assert.equal(await productionOffline.eval('document.querySelector("main").textContent.includes("PDF Tools")'), false);
+  assert.equal(await productionOffline.eval(`Boolean(document.querySelector('main a[href*="dev/pdf-validation"]'))`), false);
   await assertCacheContents(productionOffline, cacheName(nextRelease));
   assert.equal(await controller(offlinePage), validationWorker);
   await productionOffline.close();

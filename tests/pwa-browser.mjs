@@ -10,25 +10,30 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { appVersion } from "../app/version.js";
 import { assetPaths } from "../scripts/offline-release.mjs";
+import { compressA4Scan, prepareA4Scan, testPdfCold, testPdfUI } from "./pdf-browser-smoke.mjs";
 
 const subpath = "/personal-toolbox/";
 const previousDirectory = process.env.PWA_PREVIOUS_DIR;
 const increment = (version) => version.replace(/\d+$/, (patch) => String(Number(patch) + 1));
 const nextVersion = increment(appVersion);
 const evictedVersion = increment(nextVersion);
-const type = { css: "text/css", html: "text/html", js: "text/javascript", png: "image/png", svg: "image/svg+xml", webmanifest: "application/manifest+json" };
+const type = { bcmap: "application/octet-stream", css: "text/css", html: "text/html", js: "text/javascript",
+  mjs: "text/javascript", pfb: "application/x-font-type1", png: "image/png", svg: "image/svg+xml",
+  ttf: "font/ttf", webmanifest: "application/manifest+json" };
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const file = (path) => readFile(new URL(`../${path}`, import.meta.url));
 const original = new Map(await Promise.all([...assetPaths, "sw.js"]
   .map(async (path) => [path, await file(path)])));
 let previousFiles;
+let previousVersion;
 if (previousDirectory) {
   const worker = await readFile(join(previousDirectory, "sw.js"));
-  assert.match(worker.toString(), /startWorker\(\{ version: "0\.1\.1"/, "PWA_PREVIOUS_DIR must contain v0.1.1");
+  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12])"/)?.[1];
+  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain v0.1.1 or v0.1.2");
   const inventory = JSON.parse(worker.toString().match(/const assets = (\[[\s\S]*?\n\]);/)[1].replace(/,\n\]$/, "\n]"));
   previousFiles = new Map(await Promise.all(inventory.map(async ([path, digest]) => {
     const bytes = await readFile(join(previousDirectory, path));
-    assert.equal(hash(bytes), digest, `v0.1.1 release asset ${path}`);
+    assert.equal(hash(bytes), digest, `v${previousVersion} release asset ${path}`);
     return [path, bytes];
   })));
   previousFiles.set("sw.js", worker);
@@ -470,9 +475,9 @@ try {
     await status(old, "Reopen this page");
     await old.open(`${subpath}index.html#/settings`);
     await status(old, "Ready for offline use");
-    assert.match(await old.eval('document.querySelector("#app-main").textContent'), /Version 0\.1\.1/);
+    assert.match(await old.eval('document.querySelector("#app-main").textContent'), new RegExp(`Version ${previousVersion.replaceAll(".", "\\.")}`));
     const [oldCache] = await old.eval("caches.keys()");
-    assert.ok(oldCache.includes(":0.1.1:"));
+    assert.ok(oldCache.includes(`:${previousVersion}:`));
 
     let finishInstall;
     const wait = new Promise((resolve) => { finishInstall = resolve; });
@@ -480,25 +485,25 @@ try {
       projectFiles = original;
       malfunction = { name: "utilities/image-converter/styles.css", status: 404, body: "", wait };
       await old.eval('void navigator.serviceWorker.getRegistration().then(registration => registration.update()).catch(() => {})');
-      await until(() => old.eval('(async () => Boolean((await navigator.serviceWorker.getRegistration()).installing))()'), "v0.1.2 installing over v0.1.1");
+      await until(() => old.eval('(async () => Boolean((await navigator.serviceWorker.getRegistration()).installing))()'), "replacement installing over previous release");
       await status(old, "Ready for offline use");
       assert.ok((await old.eval("caches.keys()")).includes(oldCache));
     } finally {
       finishInstall();
     }
-    await until(() => old.eval('(async () => !(await navigator.serviceWorker.getRegistration()).installing)()'), "failed v0.1.2 install finished");
+    await until(() => old.eval('(async () => !(await navigator.serviceWorker.getRegistration()).installing)()'), "failed replacement install finished");
     offline = true;
     const oldOffline = await tab(updateContext);
     await oldOffline.open(`${subpath}#/settings`);
     await status(oldOffline, "Ready for offline use");
-    assert.match(await oldOffline.eval('document.querySelector("#app-main").textContent'), /Version 0\.1\.1/);
+    assert.match(await oldOffline.eval('document.querySelector("#app-main").textContent'), new RegExp(`Version ${previousVersion.replaceAll(".", "\\.")}`));
     await oldOffline.close();
 
     offline = false;
     malfunction = undefined;
     await updateWorker(old);
     await status(old, "Update available");
-    assert.match(await old.eval('document.querySelector("#app-main").textContent'), /Version 0\.1\.1/);
+    assert.match(await old.eval('document.querySelector("#app-main").textContent'), new RegExp(`Version ${previousVersion.replaceAll(".", "\\.")}`));
     assert.ok((await old.eval("caches.keys()")).includes(oldCache));
     await old.close();
     const observer = await tab(updateContext);
@@ -507,16 +512,64 @@ try {
       const registration = await navigator.serviceWorker.getRegistration(${JSON.stringify(subpath)});
       return registration?.active?.state === "activated" && !registration.waiting &&
         !(await caches.keys()).includes(${JSON.stringify(oldCache)});
-    })()`), "v0.1.2 activated after the v0.1.1 client closed");
+    })()`), "replacement activated after previous client closed");
     offline = true;
     const updated = await tab(updateContext);
     await updated.open(`${subpath}#/settings`);
     await status(updated, "Ready for offline use");
     assert.ok((await updated.eval('document.querySelector("#app-main").textContent')).includes(`Version ${appVersion}`));
     assert.ok(!(await updated.eval("caches.keys()")).includes(oldCache));
+    const pdfFromUpdate = await tab(updateContext);
+    await testPdfCold(pdfFromUpdate, subpath, until);
     await send("Target.disposeBrowserContext", { browserContextId: updateContext });
-    console.log("PASS original v0.1.1 assets stay usable offline through a failed v0.1.2 install, then update after the old client closes");
+    console.log(`PASS original v${previousVersion} assets stay usable offline through a failed v${appVersion} install, then update after the old client closes`);
   }
+
+  projectFiles = original;
+  offline = false;
+  const { browserContextId: pdfContext } = await send("Target.createBrowserContext");
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads, browserContextId: pdfContext });
+  const pdf = await tab(pdfContext);
+  await testPdfUI(pdf, subpath, until, async (page, name) => {
+    await page.eval('document.querySelector(".pdf-download").click()');
+    await until(async () => (await readdir(downloads)).includes(name), "PDF downloaded");
+    assert.equal((await readFile(join(downloads, name))).subarray(0, 5).toString(), "%PDF-");
+  });
+  await prepareA4Scan(pdf);
+  const rendererRss = async () => {
+    if (process.platform !== "linux") return 0;
+    const { processInfo } = await send("SystemInfo.getProcessInfo");
+    const totals = await Promise.all(processInfo.filter(({ type }) => type === "renderer").map(async ({ id }) => {
+      const status = await readFile(`/proc/${id}/status`, "utf8").catch(() => "");
+      return Number(status.match(/^VmRSS:\s+(\d+)/m)?.[1] ?? 0);
+    }));
+    return totals.reduce((sum, memory) => sum + memory, 0);
+  };
+  const rssBeforeKiB = await rendererRss();
+  let rssPeakKiB = rssBeforeKiB;
+  let sampling = true;
+  const samples = (async () => {
+    while (sampling) {
+      rssPeakKiB = Math.max(rssPeakKiB, await rendererRss());
+      await delay(25);
+    }
+  })();
+  try {
+    const benchmark = await compressA4Scan(pdf);
+    console.log("PASS bounded 300 DPI A4 JPEG compression", { ...benchmark, rssBeforeKiB, rssPeakKiB });
+  } finally {
+    sampling = false;
+    await samples;
+  }
+  await pdf.close();
+  const pdfSettings = await tab(pdfContext);
+  await pdfSettings.open(`${subpath}index.html#/settings`);
+  await status(pdfSettings, "Ready for offline use");
+  await pdfSettings.close();
+  offline = true;
+  const pdfOffline = await tab(pdfContext);
+  await testPdfCold(pdfOffline, subpath, until);
+  await send("Target.disposeBrowserContext", { browserContextId: pdfContext });
 
   assert.ok(requests.every(({ method }) => method === "GET"));
   assert.ok(pageRequests.every(({ url }) => url.startsWith(origin + "/") || /^(?:about:blank|blob:|data:)/.test(url)));
