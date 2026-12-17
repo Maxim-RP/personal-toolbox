@@ -7,7 +7,7 @@ Favor browser standards and a small set of moving parts to keep the toolbox port
 - Use semantic HTML, native CSS with custom properties, and vanilla JavaScript with standard ES modules. Prefer browser APIs. Use native Web Components where a reusable element benefits from a defined lifecycle or encapsulation. Use platform conventions without introducing a custom framework.
 - Ship files that a suitable static web host can serve directly, including under a project subpath. The application requires no compilation, build step, backend, or server-side runtime. Existing utilities must remain usable without a subscription. React, Vue, Angular, TypeScript, Tailwind, and other frontend frameworks are outside the stack.
 - Support modern iPhone Safari and modern desktop browsers. Check support for optional browser APIs and provide a clear fallback or explain the unavailable capability. Design for PWA installation on supported browsers and for offline use in ordinary browser tabs as well.
-- Maintain zero runtime and development dependencies. Document the capability gap and get explicit owner approval for any exception.
+- Maintain zero runtime and development dependencies by default. Document the capability gap and get explicit owner approval for any exception.
 
 ## Application areas
 
@@ -54,6 +54,8 @@ Put the independent module in `utilities/<id>.js` and add it to [utilities/regis
   load: () => import("./example.js"),
 }
 ```
+
+Set `layout: "workspace"` on a registry entry to opt into a nearly full-width shell with a compact route heading and a viewport-height utility area on tall desktop windows. The header, Back to catalog link, footer and route focus come from the same shell. The standard layout is the default. The shared workspace divider only controls the panel widths. Each utility manages the content and scrolling inside its panels.
 
 A utility exports a synchronous `mount(container)` function. The shell passes a connected, initially empty `HTMLElement` after the module has loaded. The utility builds its DOM inside that container and returns a synchronous cleanup function. Release event handlers, timers, temporary URLs, and any in-flight work in cleanup. A utility can start async work inside `mount`; cancel it or guard its results when cleanup runs. The shell removes the utility DOM after cleanup. Keep module-level code free of side effects, since a lazy import can finish after the user leaves the route.
 
@@ -107,3 +109,9 @@ Image Converter v0.1 is the first registered utility. It checks image headers be
 PDF Tools is registered as an independent utility. Its editing worker loads Cantoo pdf-lib 2.11.1 on demand and operates on local file bytes. A separate, lazy PDF.js 6.5.438 display worker renders small canvas previews for visible pages. The default merge leaves image streams intact. Optional image processing is bounded and replaces eligible streams without changing the page drawing operations. The two exact browser distributions are the approved runtime dependency exception for this utility.
 
 The pinned assets are shared with the experimental harness under `dev/pdf-validation/vendor/`. The production release generator admits only the runtime paths named in the vendor checksum manifest and verifies their upstream hashes. Maintained code references the library entries and specific resource directories. The release scanner expands those directories from the manifest because PDF.js computes CMap, font, and decoder filenames at runtime. Both offline workers use the same MIME and SHA-256 response checks, with distinct scope-specific caches. The production inventory excludes harness pages, fixture code, licenses, and source archives. See the [utility guide](utilities/pdf-tools/README.md) for limits, iPhone acceptance, and the harness retirement plan.
+
+## JSON Viewer
+
+JSON Viewer uses the approved Microsoft jsonc-parser 3.3.1 browser ES module distribution. Its visitor supplies strict validation, positions and traversal in source order. The worker keeps a source-backed model so duplicate keys and numeric lexemes survive parsing. The library formatter and scanner provide whitespace-only formatting and minification. The release generator verifies the pinned browser files against the vendor checksum manifest, follows their local imports, and precaches them with the worker.
+
+A dedicated module worker owns each document. Input edits clear the current output immediately, terminate the previous worker, and debounce the next validation. Only visible tree rows and requested text pages cross back to the UI during browsing. Navigation terminates the worker and releases transient download URLs. JSON content remains in memory until the user copies or downloads it. See [JSON Viewer](utilities/json-viewer/README.md) for user-facing limits and browser measurements.

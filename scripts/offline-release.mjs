@@ -3,6 +3,7 @@ import { lstat, readFile, writeFile } from "node:fs/promises";
 import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import pdfVendor from "../dev/pdf-validation/vendor/upstream.json" with { type: "json" };
+import jsonVendor from "../utilities/json-viewer/vendor/jsonc-parser-3.3.1/checksums.json" with { type: "json" };
 import { appVersion } from "../app/version.js";
 import { releaseVersionPattern, supportsAsset } from "../offline/worker-source.js";
 import { utilities } from "../utilities/registry.js";
@@ -39,10 +40,26 @@ export const assetPaths = [
   "ui/showcase.js",
   "ui/tabs.js",
   "ui/ui.css",
+  "ui/workspace.css",
+  "ui/workspace.js",
   "utilities/image-converter.js",
   "utilities/image-converter/canvas.js",
   "utilities/image-converter/image-files.js",
   "utilities/image-converter/styles.css",
+  "utilities/json-viewer.js",
+  "utilities/json-viewer/document.js",
+  "utilities/json-viewer/limits.js",
+  "utilities/json-viewer/styles.css",
+  "utilities/json-viewer/text-pages.js",
+  "utilities/json-viewer/tree-view.js",
+  "utilities/json-viewer/tree.js",
+  "utilities/json-viewer/worker.js",
+  "utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/edit.js",
+  "utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/format.js",
+  "utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/parser.js",
+  "utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/scanner.js",
+  "utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/string-intern.js",
+  "utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/main.js",
   "utilities/pdf-tools.js",
   "utilities/pdf-tools/edit.js",
   "utilities/pdf-tools/jobs.js",
@@ -57,6 +74,10 @@ export const assetPaths = [
   ...vendorAssets.keys(),
 ];
 
+const jsonVendorRoot = "utilities/json-viewer/vendor/jsonc-parser-3.3.1/";
+const jsonVendorAssets = new Map(Object.entries(jsonVendor.files)
+  .map(([path, expected]) => [jsonVendorRoot + path, expected]));
+
 const workerSource = "offline/worker-source.js";
 const workerEntry = "sw.js";
 const root = new URL("../", import.meta.url);
@@ -69,10 +90,10 @@ async function readAsset(path) {
   if (!(await lstat(url)).isFile()) throw new Error(`Not a regular asset: ${path}`);
   const bytes = await readFile(url);
   if (!bytes.length) throw new Error(`Empty asset: ${path}`);
-  const upstream = vendorAssets.get(path);
+  const upstream = vendorAssets.get(path) ?? jsonVendorAssets.get(path);
   if (upstream) {
     if (bytes.length !== upstream.bytes || hash(bytes) !== upstream.sha256) {
-      throw new Error(`PDF vendor checksum mismatch: ${path}`);
+      throw new Error(`Vendor checksum mismatch: ${path}`);
     }
   } else if (!path.endsWith(".png") && bytes.includes("\r\n")) {
     throw new Error(`Save the release asset with LF line endings: ${path}`);

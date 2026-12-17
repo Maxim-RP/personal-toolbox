@@ -1,0 +1,2 @@
+# Keep the upstream notice byte-for-byte, including its line endings.
+LICENSE.md -text whitespace=cr-at-eol

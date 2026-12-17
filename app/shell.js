@@ -155,7 +155,8 @@ export function startShell(utilities, offline) {
     }
   }
 
-  function show(title, content, focus, { catalog = false } = {}) {
+  function show(title, content, focus, { catalog = false, workspace = false } = {}) {
+    main.classList.toggle("shell-main--workspace", workspace);
     const heading = element("h1", title);
     heading.className = "shell-heading";
     heading.tabIndex = -1;
@@ -182,14 +183,16 @@ export function startShell(utilities, offline) {
     const outlet = element("div");
     const loading = element("p", "Loading utility…");
     loading.className = "pt-status";
+    outlet.className = "shell-utility-outlet";
     outlet.append(loading);
-    show(utility.name, outlet, focus);
+    show(utility.name, outlet, focus, { workspace: utility.layout === "workspace" });
     announce(`Loading ${utility.name}.`);
 
     try {
       const module = await utility.load();
       if (!isCurrent()) return;
       const container = element("div");
+      container.className = "shell-utility-mount";
       outlet.replaceChildren(container);
       const dispose = module.mount(container);
       if (typeof dispose !== "function") throw new TypeError("Utility mount must return a cleanup function.");

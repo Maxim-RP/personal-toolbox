@@ -22,3 +22,5 @@ Keep common styles and behavior in Shared UI so improvements reach every utility
 ## Component showcase
 
 The standalone [component showcase](ui/showcase.html) uses the shared styles and interaction modules. See the [Design System guide](ui/README.md) for local serving instructions, component contracts, and guidance on adding shared patterns.
+
+Workspace utilities can use a wide, two-panel layout with independently scrollable work areas. Use equal initial widths, a labeled, keyboard-operable divider, and a single-column fallback. Keep common navigation and theme controls in the shell. The standalone showcase has a working divider example.

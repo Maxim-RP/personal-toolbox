@@ -1,0 +1,42 @@
+{
+  "version": "3.3.1",
+  "tarball": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-3.3.1.tgz",
+  "integrity": "sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==",
+  "files": {
+    "LICENSE.md": {
+      "upstreamSha256": "c3a24c02d678e5f0711623dcf3ab3f243b273c2633f638a1fa8e35fb7c7f8e4d",
+      "sha256": "c3a24c02d678e5f0711623dcf3ab3f243b273c2633f638a1fa8e35fb7c7f8e4d",
+      "bytes": 1092
+    },
+    "lib/esm/impl/edit.js": {
+      "upstreamSha256": "7e7bf98e740f560026df079056d3b0f5f34628124a8d34e2765fb101dde12911",
+      "sha256": "cd0173a9a2947b15c4447b21b184ab438b93e01d605d04352b6d96d468ce18da",
+      "bytes": 8619
+    },
+    "lib/esm/impl/format.js": {
+      "upstreamSha256": "e57dee56700a844b18dea11548f9ba42b17bc857bde5bcd39554af06ca95bb1f",
+      "sha256": "d45f3774aee20aa65d100cb91203cd0b91bcf1f377c59431bb0df542d634cef2",
+      "bytes": 11104
+    },
+    "lib/esm/impl/parser.js": {
+      "upstreamSha256": "74fae1bbebf290a04e46c5457ac5d97988146a5503ea35d9f0c4c3768acd5a26",
+      "sha256": "b3683ac2f5c7558abedae13f5b1749980707372dbf63af82a4ead48fda71afcf",
+      "bytes": 25768
+    },
+    "lib/esm/impl/scanner.js": {
+      "upstreamSha256": "e737e1774f87ca88d85d73e3bafff688b78cac06b81c53b96c54da8b3ca86cd9",
+      "sha256": "e737e1774f87ca88d85d73e3bafff688b78cac06b81c53b96c54da8b3ca86cd9",
+      "bytes": 19188
+    },
+    "lib/esm/impl/string-intern.js": {
+      "upstreamSha256": "3a0aad3f56c3e0728812c7584568c0ff200bce1ca58cf40e946f01fdb54c5752",
+      "sha256": "3a0aad3f56c3e0728812c7584568c0ff200bce1ca58cf40e946f01fdb54c5752",
+      "bytes": 1034
+    },
+    "lib/esm/main.js": {
+      "upstreamSha256": "72ff182105e158a1505ca3ecbf3f30359abb138a3980edaef1db7f4010ffb7dc",
+      "sha256": "d09565a36368b66aedf0a800b8556239f86c8571ded62218ff93483cfe965844",
+      "bytes": 9375
+    }
+  }
+}

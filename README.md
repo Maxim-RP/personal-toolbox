@@ -6,7 +6,7 @@ The long-term goal is for the owner to describe a utility in natural language an
 
 ## Project status
 
-Personal Toolbox v0.2.3 includes the utility catalog, theme settings, [Image Converter](utilities/image-converter/README.md), and [PDF Tools](utilities/pdf-tools/README.md). Both utilities process files on the device and work offline after setup. The files are ready for direct GitHub Pages publishing.
+Personal Toolbox v0.2.4 includes the utility catalog, theme settings, [Image Converter](utilities/image-converter/README.md), [PDF Tools](utilities/pdf-tools/README.md), and [JSON Viewer](utilities/json-viewer/README.md). All three utilities process files on the device and work offline after setup. The files are ready for direct GitHub Pages publishing.
 
 ## Install and use offline
 
@@ -41,7 +41,7 @@ After reviewing and merging the PWA change, the repository owner can open **Sett
 | Directory | `/(root)` |
 | Enforce HTTPS | Enabled |
 
-GitHub Pages uses its own publishing infrastructure and requires no custom GitHub Actions workflow. The root `.nojekyll` file keeps direct static publishing. After GitHub reports the site is live, open the project URL and verify Settings, offline startup, and direct Image Converter and PDF Tools links. Read the [hosting security limits](SECURITY.md#deployment-safeguards) before publishing. [Production URL](https://maxim-rp.github.io/personal-toolbox/)
+GitHub Pages uses its own publishing infrastructure and requires no custom GitHub Actions workflow. The root `.nojekyll` file keeps direct static publishing. After GitHub reports the site is live, open the project URL and verify Settings, offline startup, and direct Image Converter, PDF Tools, and JSON Viewer links. Read the [hosting security limits](SECURITY.md#deployment-safeguards) before publishing. [Production URL](https://maxim-rp.github.io/personal-toolbox/)
 
 ## Documentation
 
