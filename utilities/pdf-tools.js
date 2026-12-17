@@ -21,7 +21,6 @@ const presets = {
 
 function actionButton(icon, label, action, signal, disabled = false) {
   const button = createIconButton(icon, label);
-  button.classList.add("pt-button--text");
   button.disabled = disabled;
   button.addEventListener("click", action, { signal });
   return button;
@@ -36,13 +35,14 @@ export function mount(container) {
   const root = document.createElement("div");
   root.className = "pdf-tools pt-stack";
   root.innerHTML = `
-    <section class="pt-card pt-stack pdf-document-panel" id="pdf-document-panel" aria-labelledby="pdf-documents-title">
+    <section class="pt-card pt-stack pdf-document-panel" aria-labelledby="pdf-documents-title">
       <h2 id="pdf-documents-title">Documents</h2>
-      <div class="pdf-add">
-        <button id="pdf-add" class="pt-button" type="button" aria-describedby="pdf-input-help">Add PDF documents</button>
+      <div class="pt-drop-zone" id="pdf-drop-zone">
+        <button id="pdf-add" class="pt-button" type="button" aria-describedby="pdf-input-help pdf-input-limits">Add PDF documents</button>
         <input id="pdf-input" type="file" accept=".pdf,application/pdf" multiple hidden>
-        <p id="pdf-input-help" class="pt-small pt-muted">Up to 8 files, 60 pages and 24 MiB total.</p>
+        <p id="pdf-input-help" class="pt-small pt-muted">Drop PDF documents here.</p>
       </div>
+      <p id="pdf-input-limits" class="pt-small pt-muted">Up to 8 files, 60 pages and 24 MiB total.</p>
       <ol class="pt-file-list" id="pdf-documents" aria-label="Document order" role="list" hidden></ol>
     </section>
     <details class="pt-card pdf-disclosure" id="pdf-page-options">
@@ -121,7 +121,7 @@ export function mount(container) {
   const source = field("page-document");
   const picker = field("input");
   const add = field("add");
-  add.prepend(createIcon("plus"));
+  add.prepend(createIcon("upload"));
   for (const summary of root.querySelectorAll(".pdf-disclosure > summary")) summary.append(createIcon("chevron-down"));
   const options = field("page-options");
   const selectPreset = field("preset");
@@ -218,7 +218,7 @@ export function mount(container) {
       meta.className = "pt-muted pt-small";
       meta.textContent = `${size(entry.file.size)} · ${entry.pageCount} ${entry.pageCount === 1 ? "page" : "pages"}`;
       const actions = document.createElement("div");
-      actions.className = "pdf-row-actions";
+      actions.className = "pt-icon-actions";
       function reorder(offset) {
         move(entries, index, offset);
         changePlan();
@@ -284,7 +284,7 @@ export function mount(container) {
       checkbox.addEventListener("change", () => { page.selected = checkbox.checked; changePlan(); }, { signal: pageRows.signal });
       label.append(checkbox, `Page ${page.index + 1}${page.rotation ? ` · rotated ${page.rotation}°` : ""}`);
       const actions = document.createElement("div");
-      actions.className = "pdf-row-actions";
+      actions.className = "pt-icon-actions";
       function reorder(offset) {
         move(entry.pages, index, offset);
         changePlan();
@@ -359,8 +359,7 @@ export function mount(container) {
     }
   }
 
-  const unbindDrop = bindFilePicker(add, field("document-panel"), picker, (files) => {
-    picker.value = "";
+  const unbindDrop = bindFilePicker(add, field("drop-zone"), picker, (files) => {
     void runAction("Reading PDFs…", async (jobSignal) => {
       const errors = field("errors");
       errors.replaceChildren();

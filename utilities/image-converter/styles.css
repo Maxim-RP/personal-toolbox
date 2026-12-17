@@ -2,33 +2,12 @@
   align-items: start;
 }
 
-.image-converter .pt-drop-zone {
-  padding: var(--pt-space-4);
-}
-
-.image-converter .pt-drop-zone .pt-icon {
-  color: var(--pt-accent);
-}
-
-.image-converter .pt-drop-zone label,
 .image-converter .converter-quality-label label {
   font-weight: var(--pt-weight-medium);
 }
 
 .image-converter .pt-status:empty {
   position: absolute;
-}
-
-/* The selected-files list replaces the native input's filename display. */
-.image-converter .pt-file-input {
-  color: transparent;
-}
-
-.image-converter .pt-file-input[aria-disabled="true"]::file-selector-button {
-  background-color: var(--pt-surface-subtle);
-  border-color: var(--pt-border);
-  color: var(--pt-text-muted);
-  cursor: default;
 }
 
 .image-converter .converter-dimensions,

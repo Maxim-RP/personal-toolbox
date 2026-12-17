@@ -1,4 +1,5 @@
-import { bindFileDrop } from "../ui/file-drop.js";
+import { bindFilePicker } from "../ui/file-drop.js";
+import { createIconButton } from "../ui/icon-button.js";
 import { convertImage, detectEncoders, fit, outputFormats } from "./image-converter/canvas.js";
 import { decodeImage, inspectImage, limits } from "./image-converter/image-files.js";
 
@@ -53,14 +54,13 @@ export function mount(container) {
     <div class="converter-workspace pt-stack">
       <section class="pt-card pt-stack" aria-labelledby="converter-files-heading">
         <h2 id="converter-files-heading">Images</h2>
-        <div class="pt-drop-zone pt-stack">
-          <div class="pt-cluster">
+        <div class="pt-drop-zone">
+          <button class="pt-button" id="converter-add" type="button" aria-describedby="converter-input-help converter-input-limits">
             <svg class="pt-icon" aria-hidden="true"><use data-icon="upload"/></svg>
-            <label for="converter-input">Choose images</label>
-          </div>
-          <input class="pt-file-input" id="converter-input" type="file" multiple
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
-            aria-describedby="converter-input-help converter-input-limits">
+            Add images
+          </button>
+          <input id="converter-input" type="file" multiple hidden
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif">
           <p class="pt-muted pt-small" id="converter-input-help">
             Drop still HEIC, HEIF, JPEG, PNG, or WebP images here. HEIC/HEIF decoding depends on your browser.
           </p>
@@ -156,6 +156,7 @@ export function mount(container) {
 
   const get = (name) => root.querySelector(`#converter-${name}`);
   const picker = get("input");
+  const add = get("add");
   const fileList = get("files");
   const rejected = get("rejected");
   const clear = get("clear");
@@ -260,9 +261,9 @@ export function mount(container) {
     const hasFailures = items.some((item) => item.error.textContent);
     const hasResults = resultList.childElementCount > 0;
 
-    // Keep focus on the picker when it starts a check. The drop binding also
-    // calls addFiles while it is checking, so that handler guards re-entry.
-    picker.setAttribute("aria-disabled", String(busy));
+    // Keep keyboard focus on Add images while its selection is checked.
+    picker.disabled = busy;
+    add.setAttribute("aria-disabled", String(busy));
     clear.disabled = busy;
     controls.disabled = Boolean(activeRun);
     for (const item of items) item.remove.disabled = busy;
@@ -304,9 +305,7 @@ export function mount(container) {
     name.dir = "auto";
     const meta = element("p", "pt-muted pt-small", `${format.name} · ${width} × ${height} px · ${fileSize(file.size)}`);
     const error = element("p", "pt-field-error");
-    const remove = element("button", "pt-button pt-button--text", "Remove");
-    remove.type = "button";
-    remove.setAttribute("aria-label", `Remove ${file.name}`);
+    const remove = createIconButton("close", `Remove ${file.name}`);
     details.append(name, meta, error);
     row.append(details, remove);
     return { file, format, width, height, row, remove, error, result: undefined };
@@ -321,7 +320,6 @@ export function mount(container) {
   }
 
   async function addFiles(files) {
-    picker.value = "";
     if (checking || activeRun || signal.aborted) return;
     const skipped = Math.max(0, files.length - limits.files);
     files = files.slice(0, limits.files);
@@ -482,14 +480,7 @@ export function mount(container) {
   }
 
   const dropZone = root.querySelector(".pt-drop-zone");
-  const unbindDrop = bindFileDrop(dropZone, picker, addFiles);
-  for (const event of ["click", "dragenter", "dragover", "drop"]) {
-    dropZone.addEventListener(event, (interaction) => {
-      if (picker.getAttribute("aria-disabled") !== "true") return;
-      interaction.preventDefault();
-      interaction.stopPropagation();
-    }, { capture: true, signal });
-  }
+  const unbindDrop = bindFilePicker(add, dropZone, picker, addFiles);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     void run();
@@ -513,7 +504,8 @@ export function mount(container) {
   quality.setAttribute("aria-valuetext", `${quality.value}%`);
 
   fileList.addEventListener("click", (event) => {
-    const index = items.findIndex((item) => item.remove === event.target);
+    const button = event.target.closest("button");
+    const index = items.findIndex((item) => item.remove === button);
     if (index < 0 || checking || activeRun) return;
     const [item] = items.splice(index, 1);
     releaseResult(item);
@@ -523,21 +515,20 @@ export function mount(container) {
     setStatus(runStatus, "");
     updateResizeSelection();
     refresh();
-    (items[index]?.remove ?? items[index - 1]?.remove ?? picker).focus();
+    (items[index]?.remove ?? items[index - 1]?.remove ?? add).focus();
   }, { signal });
 
   clear.addEventListener("click", () => {
     for (const item of items) releaseResult(item);
     items.length = 0;
     inputBytes = 0;
-    picker.value = "";
     fileList.replaceChildren();
     rejected.replaceChildren();
     setStatus(selectionStatus, "Selection cleared.");
     setStatus(runStatus, "");
     updateResizeSelection();
     refresh();
-    picker.focus();
+    add.focus();
   }, { signal });
 
   updateResizeSelection();

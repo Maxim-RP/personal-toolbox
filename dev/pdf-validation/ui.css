@@ -9,6 +9,7 @@
   --pt-text-muted: light-dark(#515d70, #b4bfd0);
   --pt-border: light-dark(#d5dce7, #384153);
   --pt-control-border: light-dark(#788396, #8591a5);
+  --pt-control-border-disabled: light-dark(#a6afbd, #667287);
   --pt-accent: light-dark(#0759c4, #91bdff);
   --pt-accent-hover: light-dark(#084aa1, #b6d3ff);
   --pt-accent-subtle: light-dark(#e9f2ff, #253954);
@@ -169,8 +170,18 @@ body {
 }
 
 .pt-button--icon {
-  min-inline-size: var(--pt-control-size);
-  padding-inline: var(--pt-space-2);
+  flex: none;
+  inline-size: var(--pt-control-size);
+  block-size: var(--pt-control-size);
+  padding: 0;
+  color: var(--pt-accent);
+}
+
+.pt-icon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pt-space-1);
 }
 
 @media (hover: hover) {
@@ -189,6 +200,14 @@ body {
     background: var(--pt-error-hover);
     border-color: var(--pt-error-hover);
   }
+  .pt-button--icon:not(:disabled, [aria-disabled="true"]):hover {
+    border-color: var(--pt-accent);
+  }
+}
+
+.pt-button--icon:not(:disabled, [aria-disabled="true"]):active {
+  background: var(--pt-accent-subtle);
+  border-color: var(--pt-accent);
 }
 
 .pt-field {
@@ -239,6 +258,10 @@ select.pt-control:not([multiple]):is(:not([size]), [size="1"]),
   color: var(--pt-text-muted);
   cursor: default;
   opacity: 1;
+}
+
+.pt-button--icon:is(:disabled, [aria-disabled="true"]) {
+  border-color: var(--pt-control-border-disabled);
 }
 
 .pt-options { min-inline-size: 0; border: 0; padding: 0; }
@@ -422,7 +445,17 @@ select.pt-control:not([multiple]):is(:not([size]), [size="1"]),
 .pt-utility-card { display: flex; flex-direction: column; gap: var(--pt-space-3); }
 .pt-utility-card > .pt-cluster { margin-block-start: auto; }
 
-.pt-drop-zone { border: var(--pt-border-width) dashed var(--pt-control-border); }
+.pt-drop-zone {
+  display: grid;
+  justify-items: start;
+  gap: var(--pt-space-2);
+  padding: var(--pt-space-4);
+  border: var(--pt-border-width) dashed var(--pt-control-border);
+}
+
+.pt-drop-zone .pt-button:not(:disabled, [aria-disabled="true"]) .pt-icon {
+  color: var(--pt-accent);
+}
 
 .pt-drop-zone[data-dragging] {
   border-color: var(--pt-accent);
@@ -499,6 +532,7 @@ select.pt-control:not([multiple]):is(:not([size]), [size="1"]),
 
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }
+  .pt-button--icon:is(:disabled, [aria-disabled="true"]) { border-color: GrayText; }
   .pt-button--text { border-color: ButtonText; }
   .pt-tab[aria-selected="true"],
   .pt-segment:has(:checked) { border-color: Highlight; color: Highlight; }

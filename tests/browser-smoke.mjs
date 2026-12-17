@@ -68,6 +68,8 @@ function mpfJpeg(primary, auxiliary, truncated = false) {
 export async function runConverterSmoke({ download = false } = {}) {
   const get = (name) => document.querySelector(`#converter-${name}`);
   const input = get("input");
+  const chooser = get("add");
+  const zone = input.closest(".pt-drop-zone");
   const clear = get("clear");
   const noFiles = get("no-files");
   const rejected = get("rejected");
@@ -91,14 +93,20 @@ export async function runConverterSmoke({ download = false } = {}) {
     const files = new DataTransfer();
     for (const [name, blob] of entries) files.items.add(new File([blob], name, { type: blob.type }));
     if (drop) {
-      input.closest(".pt-drop-zone").dispatchEvent(new DragEvent("drop", {
-        bubbles: true, cancelable: true, dataTransfer: files,
-      }));
+      const drag = (type) => zone.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: files }));
+      drag("dragenter");
+      drag("dragover");
+      check(zone.hasAttribute("data-dragging"), "Enabled drop zone should show drag feedback.");
+      check(!drag("drop") && !zone.hasAttribute("data-dragging"), "Dropping should clear drag feedback.");
+      check(input.disabled && chooser.getAttribute("aria-disabled") === "true", "File selection should be blocked while checking.");
+      drag("dragenter");
+      check(!zone.hasAttribute("data-dragging") && !drag("drop"), "Disabled file drops should be ignored.");
     } else {
       input.files = files.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     }
     await until(() => selection.textContent.includes(expected), `Expected selection status: ${expected}`);
+    check(input.hidden && !input.value && !input.disabled, "The chooser should reset and reopen after each selection.");
   }
 
   function edit(field, value, commit = true) {
@@ -185,7 +193,8 @@ export async function runConverterSmoke({ download = false } = {}) {
     await convert([["smoke-portrait.png", "12 × 20 px"]]);
     check(revoked.has(portraitUrl), "Reconversion did not release the original result.");
     const lastUrl = results.querySelector("a").href;
-    document.querySelector('[aria-label="Remove smoke-portrait.jpg"]').click();
+    document.querySelector('[aria-label="Remove smoke-portrait.jpg"] svg')
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
     check(revoked.has(lastUrl) && get("resize-lock").hidden && !noFiles.hidden, "Removing the last file did not reset the selection.");
     dimensions(9, 8);
 

@@ -1,5 +1,5 @@
 import { bindSelectAll } from "./checkbox-group.js";
-import { bindFileDrop } from "./file-drop.js";
+import { bindFilePicker } from "./file-drop.js";
 import { bindPicklist } from "./picklist.js";
 import { bindTabs } from "./tabs.js";
 
@@ -47,6 +47,7 @@ quality.addEventListener("input", () => {
 });
 
 const picker = document.querySelector("#file-picker");
+const add = document.querySelector("#file-add");
 const fileList = document.querySelector("#file-list");
 const fileEmpty = document.querySelector("#file-empty");
 const fileStatus = document.querySelector("#file-status");
@@ -80,10 +81,12 @@ function addFiles(files) {
   fileList.append(entries);
   updateFileVisibility();
   fileStatus.textContent = files.length === 1 ? `Added ${files[0].name}.` : `Added ${files.length} files.`;
-  picker.value = "";
 }
 
-bindFileDrop(document.querySelector("#file-drop"), picker, addFiles);
+bindFilePicker(add, document.querySelector("#file-drop"), picker, addFiles);
+document.querySelector("#disable-file-picker").addEventListener("change", (event) => {
+  add.disabled = picker.disabled = addSample.disabled = event.target.checked;
+});
 addSample.addEventListener("click", () => {
   addFiles([new File(["A synthetic toolbox example.\n"], "sample-notes.txt", { type: "text/plain" })]);
 });
@@ -98,7 +101,6 @@ for (const opener of document.querySelectorAll("[data-open-dialog]")) {
 dialog.addEventListener("close", () => {
   if (dialog.returnValue !== "clear") return;
   fileList.replaceChildren();
-  picker.value = "";
   updateFileVisibility();
   fileStatus.textContent = "Selected files cleared.";
 });
