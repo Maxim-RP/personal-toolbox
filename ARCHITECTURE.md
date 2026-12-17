@@ -4,10 +4,16 @@ Favor browser standards and a small set of moving parts to keep the toolbox port
 
 ## Technology requirements
 
-- Use semantic HTML, native CSS with custom properties, and vanilla JavaScript with standard ES modules. Prefer browser APIs. Use native Web Components where a reusable element benefits from a defined lifecycle or encapsulation. Use platform conventions without introducing a custom framework.
+- Use semantic HTML, native CSS with custom properties, and vanilla JavaScript with standard ES modules. Use native Web Components where a reusable element benefits from a defined lifecycle or encapsulation. Use platform conventions without introducing a custom framework.
 - Ship files that a suitable static web host can serve directly, including under a project subpath. The application requires no compilation, build step, backend, or server-side runtime. Existing utilities must remain usable without a subscription. React, Vue, Angular, TypeScript, Tailwind, and other frontend frameworks are outside the stack.
 - Support modern iPhone Safari and modern desktop browsers. Check support for optional browser APIs and provide a clear fallback or explain the unavailable capability. Design for PWA installation on supported browsers and for offline use in ordinary browser tabs as well.
-- Maintain zero runtime and development dependencies by default. Document the capability gap and get explicit owner approval for any exception.
+
+## Dependency policy
+
+- Prefer native browser APIs when they provide a reliable and maintainable solution. Consider mature, well-maintained open-source libraries from reputable organizations when they improve correctness, security, performance, or maintainability. Prefer established solutions over unnecessarily complex custom implementations.
+- Evaluate each proposed dependency on its own merits. Vendor reputation alone is insufficient. Document the capability gap and review licensing, maintenance status, upstream provenance, transitive dependencies, known security issues, browser compatibility, offline compatibility, and bundle size.
+- Follow the [owner approval rule](AGENTS.md) before introducing or upgrading a runtime or development dependency. Pin exact approved versions, vendor required runtime assets locally, and preserve checksums and license notices.
+- Keep approved dependencies within the technology requirements above. Include their required runtime assets in the offline inventory and follow the [deployment safeguards](SECURITY.md#deployment-safeguards) and [on-device processing rules](SECURITY.md#on-device-processing).
 
 ## Application areas
 
@@ -106,7 +112,7 @@ Image Converter v0.1 is the first registered utility. It checks image headers be
 
 ## PDF Tools
 
-PDF Tools is registered as an independent utility. Its editing worker loads Cantoo pdf-lib 2.11.1 on demand and operates on local file bytes. A separate, lazy PDF.js 6.5.438 display worker renders small canvas previews for visible pages. The default merge leaves image streams intact. Optional image processing is bounded and replaces eligible streams without changing the page drawing operations. The two exact browser distributions are the approved runtime dependency exception for this utility.
+PDF Tools is registered as an independent utility. Its editing worker loads Cantoo pdf-lib 2.11.1 on demand and operates on local file bytes. A separate, lazy PDF.js 6.5.438 display worker renders small canvas previews for visible pages. The default merge leaves image streams intact. Optional image processing is bounded and replaces eligible streams without changing the page drawing operations. Both exact browser distributions are approved runtime dependencies for this utility.
 
 The pinned assets are shared with the experimental harness under `dev/pdf-validation/vendor/`. The production release generator admits only the runtime paths named in the vendor checksum manifest and verifies their upstream hashes. Maintained code references the library entries and specific resource directories. The release scanner expands those directories from the manifest because PDF.js computes CMap, font, and decoder filenames at runtime. Both offline workers use the same MIME and SHA-256 response checks, with distinct scope-specific caches. The production inventory excludes harness pages, fixture code, licenses, and source archives. See the [utility guide](utilities/pdf-tools/README.md) for limits, iPhone acceptance, and the harness retirement plan.
 
