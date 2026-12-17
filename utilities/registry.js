@@ -16,4 +16,13 @@ export const utilities = [
     icon: "file",
     load: () => import("./pdf-tools.js"),
   },
+  {
+    id: "json-viewer",
+    name: "JSON Viewer",
+    description: "Validate, format and explore JSON payloads.",
+    category: "Developer tools",
+    icon: "file",
+    layout: "workspace",
+    load: () => import("./json-viewer.js"),
+  },
 ];

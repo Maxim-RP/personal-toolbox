@@ -3,6 +3,10 @@ import { bindFilePicker } from "./file-drop.js";
 import { bindPicklist } from "./picklist.js";
 import { bindTabs } from "./tabs.js";
 
+import { bindWorkspace } from "./workspace.js";
+
+bindWorkspace(document.querySelector("#sample-workspace"));
+
 const theme = document.querySelector("#theme");
 theme.addEventListener("change", () => {
   if (theme.value === "system") {

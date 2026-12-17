@@ -185,3 +185,9 @@ Color tokens use CSS `light-dark()` and follow the system scheme by default. For
 ## Open the showcase
 
 Run `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open [http://127.0.0.1:8000/ui/showcase.html](http://127.0.0.1:8000/ui/showcase.html). A static server provides the origin required by ES module and SVG imports. Use **Add sample file** for a synthetic local file, or use a synthetic fixture to try the native picker and drop area.
+
+## Workspace panels
+
+Load `workspace.css` beside `ui.css`. Place a focusable separator between the two panels inside `.pt-workspace` and give it the `.pt-workspace__divider` class. Supply `role="separator"`, a label, `aria-orientation="vertical"`, `aria-controls` referencing the first panel, `aria-valuemin="30"`, and `aria-valuemax="70"`. Use `bindWorkspace(workspace)` from `workspace.js` and call the returned cleanup function when unmounting.
+
+The divider starts at 50%. Drag it or use Left and Right for two percentage-point steps, Home for 30%, and End for 70%. Below 56rem the panels stack and the divider is hidden. Consumers define panel content, height, and scrolling. See [Workspace in the showcase](showcase.html#workspace).

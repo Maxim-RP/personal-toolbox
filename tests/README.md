@@ -10,6 +10,7 @@ node --test
 
 | File | Coverage |
 | --- | --- |
+| `json-viewer.test.mjs` | Strict JSON syntax, positions, raw token integrity, duplicate keys, escaped paths, lazy tree paging and search, formatted text pages, limits, and vendor checksums. |
 | `router.test.mjs` | Catalog, settings, utility and invalid hashes, URL encoding, and round trips. |
 | `image-files.test.mjs` | Format signatures, primary JPEG scan boundaries and MPF metadata, unsupported and animated files, corruption, per-file size and dimension boundaries, and HEIC/HEIF boxes, brands, tiles, and metadata reads. |
 | `offline.test.mjs` | Self-contained worker and release hashes, inventory coverage, install icon and manifest references, request boundaries, scope-specific cleanup, response validation, and cache preservation on an install write failure. |
@@ -74,3 +75,9 @@ The check uses the previous worker's exact asset hashes, tests a failed install,
 The PDF Tools browser check covers keyboard activation of the add button and reorder arrows, 44 px controls, long filenames, collapsed summaries, and layout at 320, 375, 390 and 430 CSS px in both color schemes. Set `PDF_UI_SCREENSHOTS` to capture four synthetic mobile review views. Set `SHARED_UI_SCREENSHOTS` to capture Image Converter and showcase views. The shared controls checks include hover, pressed, disabled, and keyboard focus states, repeated file selection, and drop feedback while offline.
 
 The shell checks cover the accessible catalog heading and link names, responsive card layouts in both themes, keyboard and pointer navigation, history, and card and back links in the offline showcase. Set `SHELL_UI_SCREENSHOTS` to capture mobile catalog, Settings, and utility views. For the 0.2.2 to 0.2.3 upgrade, export `a5a2f15` into the directory used for `PWA_PREVIOUS_DIR`.
+
+## JSON Viewer regression
+
+Run `node tests/pwa-browser.mjs` for JSON Viewer cold startup before any online visit to the utility, input and export workflows, clipboard access, keyboard and pointer resizing, Tree and Text navigation, light and dark themes, narrow viewport checks, and storage and network assertions. Set `JSON_UI_SCREENSHOTS` to an output directory for desktop captures. Set `JSON_BENCHMARK=1` to include the 1, 5 and 10 MiB benchmark and the compact 10 MiB case. To test the previous-release upgrade, extract `git archive 6cb454e` to a separate directory and use it as `PWA_PREVIOUS_DIR`.
+
+The browser checks use headless Chromium and synthetic files. Physical devices and other browser engines require separate verification.

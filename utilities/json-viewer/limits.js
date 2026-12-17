@@ -1,0 +1,9 @@
+export const maxBytes = 10 * 1024 * 1024;
+export const maxDepth = 128;
+export const maxNodes = 500_000;
+export const maxFormattedBytes = 32 * 1024 * 1024;
+export const childrenPerPage = 40;
+export const maxTreeRows = 400;
+export const inputLimitMessage = "The input exceeds the 10 MiB JSON limit.";
+export const maxEditorLength = 1024 * 1024;
+export const inputPreviewLength = 32_000;

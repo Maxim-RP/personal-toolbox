@@ -63,3 +63,37 @@
   .shell-nav [aria-current="page"],
   .shell-header .pt-button--icon[aria-current="page"] { border-color: Highlight; }
 }
+
+.shell-main--workspace {
+  max-inline-size: none;
+  padding-inline: var(--pt-space-4);
+  gap: var(--pt-space-3);
+}
+
+.shell-main--workspace .shell-heading { font-size: var(--pt-font-section); }
+.shell-main--workspace .shell-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--pt-space-3);
+}
+
+@media (min-width: 56rem) and (min-height: 44rem) {
+  .shell-page:has(.shell-main--workspace) {
+    block-size: 100dvh;
+  }
+
+  .shell-main--workspace {
+    flex: 1;
+    min-block-size: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-block: var(--pt-space-2) var(--pt-space-3);
+  }
+
+  .shell-main--workspace .shell-utility-outlet,
+  .shell-main--workspace .shell-utility-mount {
+    display: grid;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}

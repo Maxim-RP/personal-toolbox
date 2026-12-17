@@ -11,6 +11,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { appVersion } from "../app/version.js";
 import { assetPaths } from "../scripts/offline-release.mjs";
 import { compressA4Scan, prepareA4Scan, testA4Thumbnail, testPdfCold, testPdfUI } from "./pdf-browser-smoke.mjs";
+import { benchmarkJsonViewer } from "./json-viewer-benchmark.mjs";
+import { testJsonViewer } from "./json-viewer-browser.mjs";
 import { captureControls, testShowcaseControls } from "./shared-controls-browser.mjs";
 
 const subpath = "/personal-toolbox/";
@@ -29,8 +31,8 @@ let previousFiles;
 let previousVersion;
 if (previousDirectory) {
   const worker = await readFile(join(previousDirectory, "sw.js"));
-  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12]|0\.2\.[012])"/)?.[1];
-  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain a supported previous release from v0.1.1 through v0.2.2");
+  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12]|0\.2\.[0123])"/)?.[1];
+  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain a supported previous release from v0.1.1 through v0.2.3");
   const inventory = JSON.parse(worker.toString().match(/const assets = (\[[\s\S]*?\n\]);/)[1].replace(/,\n\]$/, "\n]"));
   previousFiles = new Map(await Promise.all(inventory.map(async ([path, digest]) => {
     const bytes = await readFile(join(previousDirectory, path));
@@ -286,7 +288,7 @@ try {
   const utilityLink = 'a.pt-utility-card[href="#/utilities/image-converter"]';
   const backLink = 'main a.pt-back-link';
   const { nodes: catalogAX } = await settings.cdp("Accessibility.getFullAXTree");
-  for (const [role, name] of [["heading", "Utility catalog"], ["link", "Settings"], ["link", "Image Converter"], ["link", "PDF Tools"]]) {
+  for (const [role, name] of [["heading", "Utility catalog"], ["link", "Settings"], ["link", "Image Converter"], ["link", "PDF Tools"], ["link", "JSON Viewer"]]) {
     assert.ok(catalogAX.some((node) => !node.ignored && node.role?.value === role && node.name?.value === name), `accessible ${name}`);
   }
   async function pointAt(selector) {
@@ -319,7 +321,7 @@ try {
           privacyNote: document.querySelector(".shell-footer").textContent.trim() === "Files stay on this device.",
         };
       })()`), {
-        titles: ["Image Converter", "PDF Tools"], oneColumn: width < 500, fit: true, brand: "Toolbox", headerLinks: 2,
+        titles: ["Image Converter", "PDF Tools", "JSON Viewer"], oneColumn: width < 500, fit: true, brand: "Toolbox", headerLinks: 2,
         gear: true, cardLinks: true, headingClipped: true, privacyNote: true,
       }, `${width}px catalog in ${theme}`);
       if (width === 375 && theme === "light") await captureShell("catalog-375-light", true);
@@ -430,6 +432,11 @@ try {
   assert.equal(await settings.eval('document.documentElement.dataset.theme'), "light");
   console.log("PASS cold offline deep-link before utility visit, conversion, resize, download, Settings, themes, history, focus, sizes and showcase");
 
+  const json = await tab();
+  await testJsonViewer(json, subpath, until, downloads, origin, () =>
+    send("Browser.grantPermissions", { origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] }));
+  if (process.env.JSON_BENCHMARK) await benchmarkJsonViewer(json);
+  await json.close();
   offline = false;
   const root = await tab();
   await root.open("/#/settings");

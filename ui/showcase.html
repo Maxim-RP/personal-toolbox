@@ -7,6 +7,7 @@
   <title>Design System · Toolbox</title>
   <link rel="icon" href="./icons.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./ui.css">
+  <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./showcase.css">
   <script type="module" src="./showcase.js"></script>
 </head>
@@ -38,6 +39,7 @@
     <div class="pt-stack showcase-layout">
       <nav class="showcase-nav" aria-label="Showcase sections">
         <a href="#foundations">Foundations</a>
+        <a href="#workspace">Workspace</a>
         <a href="#actions">Actions</a>
         <a href="#forms">Form controls</a>
         <a href="#choices">Choices</a>
@@ -66,6 +68,17 @@
               </div>
               <p class="pt-muted pt-utility-card__description" id="file-preview-description">Review the names and sizes of selected files.</p>
             </a>
+          </div>
+        </section>
+
+        <section class="pt-stack showcase-section" id="workspace" aria-labelledby="workspace-title">
+          <h2 id="workspace-title">Workspace</h2>
+          <p>Drag the divider or use the arrow keys. Home and End move it to the limits. The panels stack on narrow screens.</p>
+          <div class="pt-workspace" id="sample-workspace">
+            <section class="pt-card" id="sample-workspace-input"><h3>Input</h3></section>
+            <div class="pt-workspace__divider" role="separator" aria-label="Resize input panel" aria-orientation="vertical"
+                 aria-controls="sample-workspace-input" aria-valuemin="30" aria-valuemax="70" tabindex="0"></div>
+            <section class="pt-card"><h3>Output</h3></section>
           </div>
         </section>
 
