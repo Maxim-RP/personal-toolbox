@@ -23,7 +23,7 @@ Load `ui.css` on the utility page. Resolve the URL relative to that page so it w
 
 | Classes | Markup and behavior |
 | --- | --- |
-| `.pt-muted`, `.pt-small`, `.pt-measure` | Secondary text color, smaller text, and a readable maximum line length. Use semantic `h1` through `h6` for the shared type scale. |
+| `.pt-muted`, `.pt-small`, `.pt-measure`, `.pt-visually-hidden` | Secondary text color, smaller text, a readable maximum line length, and visually hidden text that stays available to assistive technology. Use semantic `h1` through `h6` for the shared type scale. |
 | `.pt-container`, `.pt-stack`, `.pt-cluster`, `.pt-grid` | Centered container, vertical flow, wrapping row, and responsive columns that stack when space is limited. |
 | `.pt-button` | Secondary action by default. Use a native `button` for an action or an `a` with `href` for navigation. |
 | `.pt-button--primary`, `.pt-button--text`, `.pt-button--destructive`, `.pt-button--icon` | Add to `.pt-button`. Give icon-only buttons accessible names. Use native `disabled` for unavailable actions. Use `aria-disabled="true"` for a temporarily unavailable action that should retain focus and block activation in its handler. |
@@ -35,7 +35,8 @@ Load `ui.css` on the utility page. Resolve the URL relative to that page so it w
 | `.pt-tabs`, `.pt-tab`, `.pt-tab-panel` | Style an ARIA tab list, native buttons, and their associated panels. Enhance with [bindTabs](#tabs). |
 | `.pt-table-scroll`, `.pt-table`, `.pt-table--hover`, `.pt-table__number`, `.pt-table__empty` | Use a focusable, named scroll region around a native table. Add the hover modifier to the table and numeric alignment to the affected headers and cells. Put the empty-state class on a cell spanning all columns. See [Tables](#tables). |
 | `.pt-picklist`, `.pt-picklist__trigger`, `.pt-picklist__panel`, `.pt-picklist__options` | Style a native checkbox disclosure and its scrollable option area. Enhance with [bindPicklist](#multi-select-picklists). |
-| `.pt-card`, `.pt-utility-card` | Use on a semantic section or article with a heading. Add `.pt-card` and `.pt-utility-card` together for utility entries with a description and a final `.pt-cluster` for actions. |
+| `.pt-card`, `.pt-utility-card` | Use `.pt-card` on a semantic section or article. Add `.pt-utility-card` on a card that is itself a navigation link. |
+| `.pt-back-link` | Add to a `.pt-button.pt-button--text` navigation link with a left chevron and a destination label. |
 | `.pt-drop-zone` | Dashed, responsive file selection area with a visible upload button and drag-over feedback. |
 | `.pt-file-input` | Style a directly visible native file input when its browser-provided filename display is useful. |
 | `.pt-icon-actions` | Keep adjacent icon buttons spaced consistently and allow them to wrap. |
@@ -45,7 +46,7 @@ Load `ui.css` on the utility page. Resolve the URL relative to that page so it w
 | `.pt-empty` | Explain why content is absent and provide a recovery action when applicable. |
 | `.pt-dialog` | Use native `dialog` with a visible heading referenced by `aria-labelledby`. Open it with `showModal()`. Give initial focus to a safe control, provide an explicit close action, and allow Escape. A `form method="dialog"` can return the chosen button’s value. When a dialog is reused, reset its `returnValue` before opening. |
 | `.pt-privacy` | Use for a factual, utility-specific explanation of how user data is handled. |
-| `.pt-icon` | Size a local SVG icon. Use `<svg class="pt-icon" aria-hidden="true"><use href="../ui/icons.svg#file"/></svg>` inside a labeled parent. The sprite includes `toolbox`, `upload`, `file`, `close`, `inbox`, `lock`, `plus`, `arrow-up`, `arrow-down`, `rotate-clockwise`, and `chevron-down`. |
+| `.pt-icon` | Size a local SVG icon. Use `<svg class="pt-icon" aria-hidden="true"><use href="../ui/icons.svg#file"/></svg>` inside a labeled parent. The sprite includes `toolbox`, `upload`, `file`, `close`, `inbox`, `lock`, `plus`, `arrow-up`, `arrow-down`, `rotate-clockwise`, `chevron-down`, `chevron-left`, `chevron-right`, and `gear`. |
 
 ## Choosing a control
 
@@ -119,6 +120,14 @@ The panel opens in the page flow and stays open while users select. Done and Esc
 `createIconButton(icon, label)` from [icon-button.js](icon-button.js) creates a native `button.pt-button.pt-button--icon`. Pass a specific action name such as `Move page 2 up` and bind a click handler. The SVG is decorative and the button's name comes from `aria-label`. Use `.pt-icon-actions` for a row of adjacent icon buttons. `createIcon(icon)` creates a decorative SVG for controls that already have a text label.
 
 Icon buttons use a square touch target of at least 44 CSS pixels, a shared icon size, and a visible border in each theme. Hover emphasizes the border and the pressed state accents the surface. Keep the shared keyboard focus outline visible. Use native `disabled` to block activation and skip the button in the Tab order. The disabled icon, border, and surface use muted theme tokens.
+
+For icon-only navigation, use a real `a.pt-button.pt-button--icon` with an `href` and `aria-label`. The Toolbox gear link uses this pattern to reach Settings.
+
+## Utility cards and back navigation
+
+Use `a.pt-card.pt-utility-card` for the whole utility card. Put a decorative utility icon, the heading with `.pt-utility-card__title`, and a decorative right chevron in `.pt-utility-card__header`. Put a brief `.pt-utility-card__description` below it. Point the link's `aria-labelledby` to the heading and `aria-describedby` to the description. Keep the card as a single Tab stop with its own destination. Use `.pt-grid` to stack cards on narrow screens and lay them out in columns when space permits.
+
+Use `a.pt-button.pt-button--text.pt-back-link` above the utility or detail page heading. Add a decorative `chevron-left` icon before a label that names the return destination, such as **Back to catalog**. Link to that destination directly so the control also works on a deep-linked page. The [File preview example](showcase.html#foundations) demonstrates both patterns.
 
 ## File Drop Zone
 

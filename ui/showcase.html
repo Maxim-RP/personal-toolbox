@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Design System · Personal Toolbox</title>
+  <title>Design System · Toolbox</title>
   <link rel="icon" href="./icons.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./ui.css">
   <link rel="stylesheet" href="./showcase.css">
@@ -15,7 +15,7 @@
     <div class="pt-container showcase-header__inner">
       <p class="pt-cluster showcase-brand">
         <span class="showcase-mark"><svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#toolbox"/></svg></span>
-        Personal Toolbox
+        Toolbox
       </p>
       <div class="pt-cluster showcase-theme">
         <label for="theme">Theme</label>
@@ -32,7 +32,7 @@
     <div class="pt-stack showcase-intro">
       <p class="showcase-version">Version 0.1</p>
       <h1>Design system</h1>
-      <p class="pt-measure pt-muted">Shared controls and interaction patterns for Personal Toolbox. Try the examples with a keyboard, mouse, or touch.</p>
+      <p class="pt-measure pt-muted">Shared controls and interaction patterns for Toolbox. Try the examples with a keyboard, mouse, or touch.</p>
     </div>
 
     <div class="pt-stack showcase-layout">
@@ -58,12 +58,14 @@
               <p>System type keeps labels, instructions, and results familiar across devices.</p>
               <p class="pt-small pt-muted">Cards share a grid that stacks on narrow screens.</p>
             </article>
-            <article class="pt-card pt-utility-card">
-              <svg class="pt-icon showcase-icon" aria-hidden="true"><use href="./icons.svg#inbox"/></svg>
-              <h3>File preview</h3>
-              <p class="pt-muted">Review the names and sizes of selected files.</p>
-              <div class="pt-cluster"><a href="#files" class="pt-button">View file example</a></div>
-            </article>
+            <a class="pt-card pt-utility-card" href="#files" aria-labelledby="file-preview-title" aria-describedby="file-preview-description">
+              <div class="pt-utility-card__header">
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#inbox"/></svg>
+                <h3 class="pt-utility-card__title" id="file-preview-title">File preview</h3>
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#chevron-right"/></svg>
+              </div>
+              <p class="pt-muted pt-utility-card__description" id="file-preview-description">Review the names and sizes of selected files.</p>
+            </a>
           </div>
         </section>
 
@@ -360,6 +362,10 @@
         </section>
 
         <section class="pt-stack showcase-section" id="files" aria-labelledby="files-title">
+          <a class="pt-button pt-button--text pt-back-link" href="#foundations">
+            <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#chevron-left"/></svg>
+            Back to examples
+          </a>
           <h2 id="files-title">Files</h2>
           <div class="pt-drop-zone" id="file-drop">
             <button class="pt-button" id="file-add" type="button" aria-describedby="file-help">

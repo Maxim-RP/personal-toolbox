@@ -3,7 +3,7 @@ export const utilities = [
   {
     id: "image-converter",
     name: "Image Converter",
-    description: "Convert, resize and compress images on your device.",
+    description: "Convert, resize and compress images.",
     category: "Images",
     icon: "image",
     load: () => import("./image-converter.js"),
@@ -11,7 +11,7 @@ export const utilities = [
   {
     id: "pdf-tools",
     name: "PDF Tools",
-    description: "Merge, arrange and compress PDFs on your device.",
+    description: "Merge, arrange and compress PDFs.",
     category: "Documents",
     icon: "file",
     load: () => import("./pdf-tools.js"),

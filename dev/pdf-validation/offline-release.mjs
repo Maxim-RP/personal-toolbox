@@ -4,7 +4,7 @@ import { posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import { releaseVersionPattern } from "../../offline/worker-source.js";
 
-export const validationVersion = "0.0.4";
+export const validationVersion = "0.0.5";
 const here = new URL("./", import.meta.url);
 const file = (path) => readFile(new URL(path, here));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");

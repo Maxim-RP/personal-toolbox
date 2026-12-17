@@ -32,9 +32,9 @@ Cleanup runs before a utility view is replaced and when the browser delivers `pa
 
 | Hash | View |
 | --- | --- |
-| No hash or `#/` | Category groups from the production registry, or an empty catalog |
+| No hash or `#/` | One collection from the production registry, or an empty catalog |
 | `#/utilities/<id>` | A registered utility, with loading and recovery states |
-| `#/settings` | Theme preference, app version, offline status, and Design System showcase link |
+| `#/settings` | Theme preference, app version, offline status, privacy details, and Design System showcase link |
 
 Unknown paths and IDs offer a link back to the catalog. Plain fragment links support direct access and browser history without server-side route rewrites. The shell follows System by default, applies explicit theme choices through the Shared UI `data-theme` contract, and saves only `personal-toolbox.theme` in local storage. With blocked storage, theme changes apply for the life of the page.
 
@@ -42,7 +42,7 @@ All app and manifest paths are relative so the application can be served at a st
 
 ## Register a utility
 
-Put the independent module in `utilities/<id>.js` and add it to [utilities/registry.js](utilities/registry.js). Use a unique lower-case kebab-case ID, an English name and description, a category, an icon symbol from [ui/icons.svg](ui/icons.svg), and a loader that returns an ES module namespace or a promise for it. Categories and entries appear in registration order. A category appears once it has an entry.
+Put the independent module in `utilities/<id>.js` and add it to [utilities/registry.js](utilities/registry.js). Use a unique lower-case kebab-case ID, an English name and description, a category, an icon symbol from [ui/icons.svg](ui/icons.svg), and a loader that returns an ES module namespace or a promise for it. The catalog renders entries in registration order and retains category metadata for future use.
 
 ```js
 {

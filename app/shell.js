@@ -1,10 +1,9 @@
+import { createIcon } from "../ui/icon-button.js";
 import { readRoute, utilityHref } from "./router.js";
 import { createSettings } from "./settings.js";
 import { appVersion } from "./version.js";
 
-const appName = "Personal Toolbox";
-const svgNamespace = "http://www.w3.org/2000/svg";
-const sprite = new URL("../ui/icons.svg", import.meta.url);
+const appName = "Toolbox";
 const showcase = new URL("../ui/showcase.html", import.meta.url);
 
 function element(tag, text = "") {
@@ -20,53 +19,39 @@ function actionLink(text, href, classes = "pt-button") {
   return link;
 }
 
-function icon(name) {
-  const svg = document.createElementNS(svgNamespace, "svg");
-  const use = document.createElementNS(svgNamespace, "use");
-  const source = new URL(sprite);
-  source.hash = name;
-  svg.classList.add("pt-icon");
-  svg.setAttribute("aria-hidden", "true");
-  use.setAttribute("href", source.href);
-  svg.append(use);
-  return svg;
-}
-
 function catalogView(utilities) {
   if (!utilities.length) {
     const empty = element("section");
     empty.className = "pt-empty shell-empty";
-    empty.append(icon("inbox"), element("h2", "No utilities yet"));
+    empty.append(createIcon("inbox"), element("h2", "No utilities yet"));
     return empty;
   }
 
-  const categories = new Map();
+  const grid = element("div");
+  grid.className = "pt-grid shell-catalog";
   for (const utility of utilities) {
-    if (!categories.has(utility.category)) categories.set(utility.category, []);
-    categories.get(utility.category).push(utility);
+    const card = actionLink("", utilityHref(utility.id), "pt-card pt-utility-card");
+    const header = element("div");
+    header.className = "pt-utility-card__header";
+    const title = element("h2", utility.name);
+    title.className = "pt-utility-card__title";
+    title.id = `catalog-title-${utility.id}`;
+    const description = element("p", utility.description);
+    description.className = "pt-muted pt-utility-card__description";
+    description.id = `catalog-description-${utility.id}`;
+    card.setAttribute("aria-labelledby", title.id);
+    card.setAttribute("aria-describedby", description.id);
+    header.append(createIcon(utility.icon), title, createIcon("chevron-right"));
+    card.append(header, description);
+    grid.append(card);
   }
+  return grid;
+}
 
-  const content = document.createDocumentFragment();
-  for (const [category, entries] of categories) {
-    const section = element("section");
-    section.className = "pt-stack";
-    const grid = element("div");
-    grid.className = "pt-grid";
-    for (const utility of entries) {
-      const card = element("article");
-      card.className = "pt-card pt-utility-card";
-      const actions = element("div");
-      actions.className = "pt-cluster";
-      const open = actionLink("Open", utilityHref(utility.id));
-      open.setAttribute("aria-label", `Open ${utility.name}`);
-      actions.append(open);
-      card.append(icon(utility.icon), element("h3", utility.name), element("p", utility.description), actions);
-      grid.append(card);
-    }
-    section.append(element("h2", category), grid);
-    content.append(section);
-  }
-  return content;
+function backToCatalog() {
+  const link = actionLink("Back to catalog", "#/", "pt-button pt-button--text pt-back-link");
+  link.prepend(createIcon("chevron-left"));
+  return link;
 }
 
 const offlineMessages = {
@@ -75,7 +60,7 @@ const offlineMessages = {
   reopen: "Offline files downloaded. Reopen this page to finish setup.",
   ready: "Ready for offline use. Your browser may clear saved files.",
   failed: "Offline setup failed. Connect to the internet and try again.",
-  update: "Update available. Finish your work, close all Personal Toolbox tabs and windows, then reopen the app.",
+  update: "Update available. Finish your work, close all Toolbox tabs and windows, then reopen the app.",
 };
 
 function settingsView(settings, announce, offline) {
@@ -109,7 +94,7 @@ function settingsView(settings, announce, offline) {
   const actions = element("div");
   actions.className = "pt-cluster";
   actions.append(actionLink("Design System showcase", showcase.href));
-  about.append(element("h2", "About Personal Toolbox"), element("p", `Version ${appVersion}`));
+  about.append(element("h2", `About ${appName}`), element("p", `Version ${appVersion}`));
   let dispose;
   if (offline) {
     const status = element("p");
@@ -135,7 +120,14 @@ function settingsView(settings, announce, offline) {
     about.append(status, retry);
   }
   about.append(actions);
-  cards.append(appearance, about);
+  const privacy = element("section");
+  privacy.className = "pt-card pt-stack";
+  privacy.append(
+    element("h2", "Privacy"),
+    element("p", "Toolbox processes your files in your browser. Your files and results stay in the current session until you save them."),
+    element("p", "Toolbox saves your theme preference and caches app assets for offline use. The offline cache contains no files you add or generate."),
+  );
+  cards.append(appearance, about, privacy);
   return { cards, dispose };
 }
 
@@ -163,40 +155,35 @@ export function startShell(utilities, offline) {
     }
   }
 
-  function show(title, content, focus) {
+  function show(title, content, focus, { catalog = false } = {}) {
     const heading = element("h1", title);
     heading.className = "shell-heading";
     heading.tabIndex = -1;
     document.title = `${title} · ${appName}`;
-    main.replaceChildren(heading, content);
+    if (catalog) {
+      heading.classList.add("pt-visually-hidden");
+      main.replaceChildren(heading, content);
+    } else {
+      const pageHeading = element("div");
+      pageHeading.className = "shell-page-heading";
+      pageHeading.append(backToCatalog(), heading);
+      main.replaceChildren(pageHeading, content);
+    }
     if (focus) heading.focus();
   }
 
-  function backToCatalog() {
-    const actions = element("div");
-    actions.className = "pt-cluster";
-    actions.append(actionLink("Back to catalog", "#/", "pt-button pt-button--text"));
-    return actions;
-  }
-
   function showNotFound(utility, focus) {
-    const content = element("div");
-    content.className = "pt-stack";
     const feedback = element("p", utility ? "This utility is unavailable." : "This page is unavailable.");
     feedback.className = "pt-status pt-status--error";
-    content.append(feedback, backToCatalog());
-    show(utility ? "Utility not found" : "Page not found", content, focus);
+    show(utility ? "Utility not found" : "Page not found", feedback, focus);
   }
 
   async function showUtility(utility, focus, isCurrent) {
-    const page = element("div");
-    page.className = "pt-stack";
     const outlet = element("div");
     const loading = element("p", "Loading utility…");
     loading.className = "pt-status";
     outlet.append(loading);
-    page.append(backToCatalog(), outlet);
-    show(utility.name, page, focus);
+    show(utility.name, outlet, focus);
     announce(`Loading ${utility.name}.`);
 
     try {
@@ -242,7 +229,7 @@ export function startShell(utilities, offline) {
 
     switch (route.view) {
       case "catalog":
-        show("Utility catalog", catalogView(utilities), focus);
+        show("Utility catalog", catalogView(utilities), focus, { catalog: true });
         break;
       case "settings": {
         const { cards, dispose } = settingsView(settings, announce, offline);

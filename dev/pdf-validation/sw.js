@@ -154,7 +154,7 @@ const assets = [
   ["main.js","19b2680b8cf4bdc8390e03299c419004822d9e6fdf9acada3a97860a78b95f7f"],
   ["preview.js","76385a9afc679986ad98796024d0141635ec4320d4d65baea734d0e00f60bed0"],
   ["signed-sample.js","4a6aecc81db3c307576ee034a1801492279445bd2e8339a01ef2c48ab3cbd673"],
-  ["ui.css","f8c2772cda81d530cc17b1344d017e5730e01ffb4af9e218235615830e617098"],
+  ["ui.css","ad30e896a3400030ae590f27195fe694f6be2a178a57647c5bf785e5c4b1f817"],
   ["validation.css","e86b46f10c304f9be524ae2708d71311bfab96795e9c2904da8802d4f0179092"],
   ["vendor/cantoo-pdf-lib-2.11.1/dist/pdf-lib.esm.min.js","ac197f002ca7b6f7789334be108ee13a97928b561eafa774d303d43bb7dd7fd1"],
   ["vendor/pdfjs-6.5.438/cmaps/78-EUC-H.bcmap","d92a261336dc18b8c03a46eb4d462382d33f4338fa195d303256b2031434c874"],
@@ -345,4 +345,4 @@ const assets = [
   ["vendor/pdfjs-6.5.438/wasm/openjpeg_nowasm_fallback.js","2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3"],
 ];
 
-startWorker({ version: "0.0.4", fingerprint: "dca13dadf3b37c63e22db333a2a680108dcfe4e78f0c754a13cfed0fe52dcae9", assets });
+startWorker({ version: "0.0.5", fingerprint: "85878e1e49fb03d062cbd04b70793cf475aff7ce0a8cb0b461382e95632239f9", assets });

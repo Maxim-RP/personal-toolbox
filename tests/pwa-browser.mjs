@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,8 +29,8 @@ let previousFiles;
 let previousVersion;
 if (previousDirectory) {
   const worker = await readFile(join(previousDirectory, "sw.js"));
-  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12]|0\.2\.[01])"/)?.[1];
-  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain v0.1.1, v0.1.2, v0.2.0 or v0.2.1");
+  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12]|0\.2\.[012])"/)?.[1];
+  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain a supported previous release from v0.1.1 through v0.2.2");
   const inventory = JSON.parse(worker.toString().match(/const assets = (\[[\s\S]*?\n\]);/)[1].replace(/,\n\]$/, "\n]"));
   previousFiles = new Map(await Promise.all(inventory.map(async ([path, digest]) => {
     const bytes = await readFile(join(previousDirectory, path));
@@ -261,6 +261,16 @@ try {
   await captureControls(converter, "image-converter-desktop-light", ".converter-workspace");
 
   const settings = await tab();
+  async function captureShell(name, throughFooter = false) {
+    const directory = process.env.SHELL_UI_SCREENSHOTS;
+    if (!directory) return;
+    await settings.eval("window.scrollTo(0, 0)");
+    const clip = throughFooter ? await settings.eval(`({ x: 0, y: 0, width: innerWidth, scale: 1,
+      height: Math.ceil(document.querySelector(".shell-footer").getBoundingClientRect().bottom + scrollY) })`) : undefined;
+    const { data } = await settings.cdp("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: throughFooter });
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, `${name}.png`), Buffer.from(data, "base64"));
+  }
   await settings.open(`${subpath}#/settings`);
   await status(settings, "Ready for offline use");
   await settings.eval('document.querySelector("#app-theme").value = "dark"; document.querySelector("#app-theme").dispatchEvent(new Event("change"))');
@@ -273,17 +283,67 @@ try {
   await settings.cdp("Page.bringToFront");
   const catalogLink = 'a[data-shell-route="catalog"]';
   const settingsLink = 'a[data-shell-route="settings"]';
-  const utilityLink = 'a[aria-label="Open Image Converter"]';
+  const utilityLink = 'a.pt-utility-card[href="#/utilities/image-converter"]';
+  const backLink = 'main a.pt-back-link';
+  const { nodes: catalogAX } = await settings.cdp("Accessibility.getFullAXTree");
+  for (const [role, name] of [["heading", "Utility catalog"], ["link", "Settings"], ["link", "Image Converter"], ["link", "PDF Tools"]]) {
+    assert.ok(catalogAX.some((node) => !node.ignored && node.role?.value === role && node.name?.value === name), `accessible ${name}`);
+  }
+  async function pointAt(selector) {
+    return settings.eval(`(() => {
+      const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+  }
+  for (const width of [320, 375, 390, 430, 1200]) {
+    await settings.cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
+    for (const theme of ["light", "dark"]) {
+      await settings.eval(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
+      assert.deepEqual(await settings.eval(`(() => {
+        const cards = [...document.querySelectorAll(".shell-catalog > a")];
+        const [first, second] = cards.map(card => card.getBoundingClientRect());
+        const header = document.querySelector(".shell-header__inner");
+        const [brand, settings] = header.querySelectorAll("a");
+        const gear = settings.getBoundingClientRect();
+        return {
+          titles: cards.map(card => card.querySelector("h2").textContent),
+          oneColumn: first.top !== second.top,
+          fit: document.documentElement.scrollWidth <= innerWidth,
+          brand: brand.textContent.trim(),
+          headerLinks: header.querySelectorAll("a").length,
+          gear: gear.width >= 44 && gear.height >= 44 && gear.left > brand.getBoundingClientRect().right &&
+            settings.querySelector("use").href.baseVal.endsWith("#gear") && getComputedStyle(settings).borderStyle === "solid",
+          cardLinks: cards.every(card => !card.querySelector("a, button") &&
+            card.querySelector(".pt-utility-card__header svg:last-child use").href.baseVal.endsWith("#chevron-right")),
+          headingClipped: getComputedStyle(document.querySelector("h1")).clipPath !== "none",
+          privacyNote: document.querySelector(".shell-footer").textContent.trim() === "Files stay on this device.",
+        };
+      })()`), {
+        titles: ["Image Converter", "PDF Tools"], oneColumn: width < 500, fit: true, brand: "Toolbox", headerLinks: 2,
+        gear: true, cardLinks: true, headingClipped: true, privacyNote: true,
+      }, `${width}px catalog in ${theme}`);
+      if (width === 375 && theme === "light") await captureShell("catalog-375-light", true);
+      if (width === 390 && theme === "dark") await captureShell("catalog-390-dark", true);
+      if (width !== 1200) continue;
+      const cardColor = () => settings.eval('getComputedStyle(document.querySelector(".pt-utility-card")).backgroundColor');
+      const resting = await cardColor();
+      const point = await pointAt(utilityLink);
+      await settings.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+      const hovered = await cardColor();
+      assert.notEqual(hovered, resting);
+      await settings.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
+      assert.notEqual(await cardColor(), hovered);
+      await settings.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: 0, y: 0, button: "left", clickCount: 1 });
+      await settings.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+    }
+  }
   async function headingFocus(title, outline) {
     await until(() => settings.eval(`document.activeElement?.matches("h1.shell-heading") &&
       document.activeElement.textContent === ${JSON.stringify(title)}`), `focused ${title} heading`);
     assert.equal(await settings.eval("getComputedStyle(document.activeElement).outlineStyle"), outline, title);
   }
   async function activatePointer(selector, touch) {
-    const point = await settings.eval(`(() => {
-      const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
-      return { x: x + width / 2, y: y + height / 2 };
-    })()`);
+    const point = await pointAt(selector);
     if (touch) {
       await settings.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
       await settings.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -292,23 +352,49 @@ try {
       await settings.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
     }
   }
-  async function press(key, keyCode) {
+  async function press(key, keyCode, modifiers = 0) {
     for (const type of ["keyDown", "keyUp"]) {
-      await settings.cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: keyCode });
+      await settings.cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: keyCode, modifiers });
     }
   }
+  async function assertBackLink() {
+    assert.equal(await settings.eval(`(() => {
+      const back = document.querySelector("main .pt-back-link");
+      return back.getAttribute("href") === "#/" && back.textContent.trim() === "Back to catalog" &&
+        back.querySelector("use").href.baseVal.endsWith("#chevron-left") && back.getBoundingClientRect().height >= 44 &&
+        back.getBoundingClientRect().bottom <= document.querySelector("main h1").getBoundingClientRect().top;
+    })()`), true);
+  }
+  await settings.eval('document.querySelector("main h1").focus()');
   await press("Tab", 9);
-  await settings.eval(`document.querySelector(${JSON.stringify(settingsLink)}).focus()`);
+  assert.equal(await settings.eval(`document.activeElement.matches(".pt-utility-card:focus-visible") &&
+    getComputedStyle(document.activeElement).outlineStyle === "solid"`), true);
+  await press("Enter", 13);
+  await headingFocus("Image Converter", "solid");
+  await assertBackLink();
+  await press("Tab", 9, 8);
+  assert.equal(await settings.eval('document.activeElement.matches(".pt-back-link:focus-visible")'), true);
+  await press("Enter", 13);
+  await headingFocus("Utility catalog", "solid");
+  await press("Tab", 9, 8);
+  assert.equal(await settings.eval('document.activeElement.matches(\'[aria-label="Settings"]:focus-visible\')'), true);
   await press("Enter", 13);
   await headingFocus("Settings", "solid");
+  await assertBackLink();
+  assert.match(await settings.eval('document.querySelector(".shell-settings section:last-child").textContent'), /Privacy.*processes your files in your browser.*offline cache/);
   await press("Tab", 9);
   assert.equal(await settings.eval('document.activeElement.id === "app-theme" && document.activeElement.matches(":focus-visible")'), true);
   await settings.cdp("Emulation.setDeviceMetricsOverride", { width: 375, height: 800, deviceScaleFactor: 1, mobile: true });
   await settings.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await activatePointer(catalogLink, true);
+  await captureShell("settings-375-dark", true);
+  await activatePointer(backLink, true);
   await headingFocus("Utility catalog", "none");
   await activatePointer(utilityLink, true);
   await headingFocus("Image Converter", "none");
+  await until(() => settings.eval('Boolean(document.getElementById("converter-add"))'), "offline converter from catalog card");
+  await settings.eval('document.documentElement.dataset.theme = "light"');
+  await captureShell("utility-375-light");
+  await settings.eval('document.documentElement.dataset.theme = "dark"');
   await activatePointer(settingsLink, true);
   await headingFocus("Settings", "none");
   await settings.cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
@@ -317,7 +403,7 @@ try {
   await headingFocus("Utility catalog", "none");
   await activatePointer(settingsLink, false);
   await headingFocus("Settings", "none");
-  console.log("PASS emulated touch and mouse route headings keep focus without outlines, and keyboard headings and controls keep visible focus");
+  console.log("PASS offline shell links, keyboard and pointer navigation, card states, responsive catalog, and Settings privacy");
   await status(settings, "Ready for offline use");
   assert.equal(await settings.eval('document.documentElement.dataset.theme'), "dark");
   await settings.eval('history.back()');
@@ -329,6 +415,12 @@ try {
   await settings.eval('document.querySelector("#app-theme").value = "light"; document.querySelector("#app-theme").dispatchEvent(new Event("change"))');
   await settings.eval('[...document.links].find(link => link.textContent === "Design System showcase").click()');
   await until(() => settings.eval('document.readyState === "complete" && document.querySelector("h1")?.textContent === "Design system"'), "offline showcase");
+  await settings.eval('document.querySelector(".pt-utility-card").focus()');
+  await press("Enter", 13);
+  await until(() => settings.eval('location.hash === "#files"'), "showcase utility card navigation");
+  await settings.eval('document.querySelector("#files .pt-back-link").focus()');
+  await press("Enter", 13);
+  await until(() => settings.eval('location.hash === "#foundations"'), "showcase back navigation");
   await settings.eval('document.querySelector("#preview-summary-tab").focus()');
   await settings.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
   await until(() => settings.eval('document.activeElement.id === "preview-details-tab"'), "keyboard showcase tabs");
@@ -532,6 +624,8 @@ try {
     await status(updated, "Ready for offline use");
     assert.ok((await updated.eval('document.querySelector("#app-main").textContent')).includes(`Version ${appVersion}`));
     assert.ok(!(await updated.eval("caches.keys()")).includes(oldCache));
+    await updated.eval('document.querySelector(".pt-back-link").click()');
+    await until(() => updated.eval('document.querySelector(".shell-catalog a") !== null'), "refined catalog after offline upgrade");
     const pdfFromUpdate = await tab(updateContext);
     await testPdfCold(pdfFromUpdate, subpath, until);
     await send("Target.disposeBrowserContext", { browserContextId: updateContext });

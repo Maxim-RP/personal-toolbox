@@ -31,35 +31,35 @@
 .shell-brand .pt-icon,
 .shell-empty .pt-icon { color: var(--pt-accent); }
 .shell-nav { gap: var(--pt-space-1); }
-.shell-nav [aria-current="page"] { background: var(--pt-accent-subtle); }
-
-.shell-main {
-  flex: 1;
-  align-content: start;
-  gap: var(--pt-space-5);
-  padding-block: var(--pt-space-6) var(--pt-space-7);
+.shell-nav [aria-current="page"],
+.shell-header .pt-button--icon[aria-current="page"] {
+  background: var(--pt-accent-subtle);
+  border-color: var(--pt-accent);
 }
 
-.shell-main .shell-heading { margin-block-end: var(--pt-space-2); }
+.shell-main {
+  align-content: start;
+  padding-block: var(--pt-space-4) var(--pt-space-5);
+}
+
+.shell-page-heading {
+  display: grid;
+  gap: var(--pt-space-1);
+}
 /* A route heading still receives focus after a touch or mouse action. */
 .shell-main[data-pointer-navigation] .shell-heading:focus { outline: none; }
 .shell-empty { padding-block: var(--pt-space-7); }
+.shell-catalog { --pt-width-column: 19rem; }
 .shell-settings { align-items: start; }
-.shell-footer { padding-block-end: var(--pt-space-5); }
+.shell-footer { padding-block-end: var(--pt-space-4); }
 
-.shell-announcement {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (min-width: 48rem) {
-  .shell-main { padding-block-start: var(--pt-space-7); }
+.shell-privacy-note {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-space-2);
 }
 
 @media (forced-colors: active) {
-  .shell-nav [aria-current="page"] { border-color: Highlight; }
+  .shell-nav [aria-current="page"],
+  .shell-header .pt-button--icon[aria-current="page"] { border-color: Highlight; }
 }
