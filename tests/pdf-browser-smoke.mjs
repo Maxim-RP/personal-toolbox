@@ -11,16 +11,25 @@ const select = (page, selector, value) => page.eval(`(node => {
   node.dispatchEvent(new Event("change", { bubbles: true }));
 })(document.querySelector(${JSON.stringify(selector)}))`);
 
-async function add(page, wait, files, count) {
-  await page.eval(`(() => {
+async function add(page, wait, files, count, drop = false) {
+  assert.equal(await page.eval(`(() => {
     const input = document.getElementById("pdf-input");
     const transfer = new DataTransfer();
     for (const [name, data] of ${JSON.stringify(files)}) {
       transfer.items.add(new File([Uint8Array.fromBase64(data)], name, { type: "application/pdf" }));
     }
+    if (${drop}) {
+      const zone = input.closest(".pt-drop-zone");
+      const drag = (type) => zone.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      drag("dragenter");
+      drag("dragover");
+      const dragging = zone.hasAttribute("data-dragging");
+      return dragging && !drag("drop") && !zone.hasAttribute("data-dragging");
+    }
     input.files = transfer.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
-  })()`);
+    return input.hidden && !input.value;
+  })()`), true);
   await wait(() => page.eval(`document.querySelectorAll(".pdf-doc").length === ${count}
     && document.getElementById("pdf-cancel").hidden`), "PDF document selection complete");
 }
@@ -131,7 +140,8 @@ async function testPdfMobileLayout(page, wait, files) {
   assert.equal(await page.eval("window.pdfPickerActivation"), true);
   await page.eval("document.activeElement.blur()");
 
-  await add(page, wait, files, 2);
+  await add(page, wait, [files[0]], 1);
+  await add(page, wait, [files[1]], 2, true);
   assert.equal(await page.eval(`document.querySelectorAll(".pdf-page").length`), 0);
   assert.equal(await page.eval('window.pdfWorkers.some(({ url }) => url.includes("pdf.worker.min.mjs"))'), false);
   assert.equal(await page.eval(`document.getElementById("pdf-page-document").checkVisibility()`), false);
@@ -149,7 +159,7 @@ async function testPdfMobileLayout(page, wait, files) {
         const rect = control.getBoundingClientRect();
         return rect.left >= 0 && rect.right <= innerWidth && rect.width >= 44 && rect.height >= 44;
       }),
-      iconsNamed: [...document.querySelectorAll(".pdf-row-actions button")].every(button =>
+      iconsNamed: [...document.querySelectorAll(".pt-icon-actions button")].every(button =>
         button.getAttribute("aria-label") && button.querySelector('svg[aria-hidden="true"]') && !button.textContent.trim()),
       primary: run.width === area.width && run.height >= 56,
     };
@@ -175,6 +185,8 @@ async function testPdfMobileLayout(page, wait, files) {
   await key(" ", "Space", 32);
   assert.match(await page.eval('document.querySelector(".pdf-doc:first-child strong").textContent'), /Project brief/);
   await click(page, "#pdf-page-options summary");
+  await wait(() => page.eval('document.querySelectorAll(".pdf-page").length === 2'), "page selection rendered");
+  await page.eval('document.getElementById("pdf-pages").scrollIntoView({ block: "start" })');
   await wait(() => page.eval('document.querySelectorAll(".pdf-thumbnail span[hidden]").length === 2'), "visible PDF page previews");
   assert.ok(await page.eval('[...document.querySelectorAll(".pdf-page .pt-choice input")].every(input => input.checked)'));
   for (const layout of layouts) {
@@ -254,6 +266,7 @@ export async function testPdfUI(page, subpath, wait, saveFile) {
   await click(page, "#pdf-page-options summary");
   const option = await page.eval('[...document.getElementById("pdf-page-document").options].find(o => o.text === "a.pdf").value');
   await select(page, "#pdf-page-document", option);
+  await page.eval('document.getElementById("pdf-pages").scrollIntoView({ block: "start" })');
   await wait(() => page.eval('Boolean(document.querySelector(".pdf-thumbnail span[hidden]"))'), "lazy page thumbnails");
   await click(page, 'button[aria-label="Move page 2 up"]');
   await click(page, 'button[aria-label="Rotate page 2 clockwise"]');
@@ -292,6 +305,8 @@ export async function testPdfCold(page, subpath, wait) {
   const [result] = await outputs(page, wait, 1);
   assert.deepEqual(result, await describeToolboxPDF(pdf));
   await click(page, "#pdf-page-options summary");
+  await wait(() => page.eval('Boolean(document.querySelector(".pdf-thumbnail"))'), "offline page selection rendered");
+  await page.eval('document.querySelector(".pdf-thumbnail").scrollIntoView()');
   await wait(() => page.eval('Boolean(document.querySelector(".pdf-thumbnail span[hidden]"))'), "offline PDF.js thumbnail");
   console.log("PASS cold offline PDF Tools startup, local export and PDF.js thumbnail");
 }

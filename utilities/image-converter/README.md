@@ -1,6 +1,6 @@
 # Image Converter v0.1
 
-Open **Images → Image Converter** in the catalog or use `#/utilities/image-converter`. Choose or drop images, select an output format, then convert and download each result. Removing an input also releases its result. Retry failed files with the current settings or convert the whole selection again. A failed or canceled reconversion leaves the earlier download labeled as a previous result until it is replaced.
+Open **Images → Image Converter** in the catalog or use `#/utilities/image-converter`. Use **Add images** or drop images into the dashed area, select an output format, then convert and download each result. Removing an input also releases its result. Retry failed files with the current settings or convert the whole selection again. A failed or canceled reconversion leaves the earlier download labeled as a previous result until it is replaced.
 
 | Capability | Behavior |
 | --- | --- |

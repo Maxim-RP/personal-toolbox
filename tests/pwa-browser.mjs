@@ -11,6 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { appVersion } from "../app/version.js";
 import { assetPaths } from "../scripts/offline-release.mjs";
 import { compressA4Scan, prepareA4Scan, testA4Thumbnail, testPdfCold, testPdfUI } from "./pdf-browser-smoke.mjs";
+import { captureControls, testShowcaseControls } from "./shared-controls-browser.mjs";
 
 const subpath = "/personal-toolbox/";
 const previousDirectory = process.env.PWA_PREVIOUS_DIR;
@@ -28,8 +29,8 @@ let previousFiles;
 let previousVersion;
 if (previousDirectory) {
   const worker = await readFile(join(previousDirectory, "sw.js"));
-  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12]|0\.2\.0)"/)?.[1];
-  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain v0.1.1, v0.1.2 or v0.2.0");
+  previousVersion = worker.toString().match(/startWorker\(\{ version: "(0\.1\.[12]|0\.2\.[01])"/)?.[1];
+  assert.ok(previousVersion, "PWA_PREVIOUS_DIR must contain v0.1.1, v0.1.2, v0.2.0 or v0.2.1");
   const inventory = JSON.parse(worker.toString().match(/const assets = (\[[\s\S]*?\n\]);/)[1].replace(/,\n\]$/, "\n]"));
   previousFiles = new Map(await Promise.all(inventory.map(async ([path, digest]) => {
     const bytes = await readFile(join(previousDirectory, path));
@@ -79,6 +80,7 @@ const workspace = await mkdtemp(join(tmpdir(), "personal-toolbox-pwa-"));
 const downloads = join(workspace, "downloads");
 await mkdir(downloads);
 const browser = spawn(process.env.CHROMIUM ?? "chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage",
+  "--blink-settings=primaryHoverType=2,availableHoverTypes=2",
   "--disable-background-networking", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${workspace}/profile`, "about:blank"],
 { stdio: ["ignore", "ignore", "pipe"] });
 let browserLog = "";
@@ -214,7 +216,16 @@ try {
   assert.equal(await controlled(converter, subpath), true);
   for (const width of [320, 375, 1200]) {
     await converter.cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
-    assert.equal(await converter.eval("document.documentElement.scrollWidth <= innerWidth"), true);
+    for (const theme of ["dark", "light"]) {
+      await converter.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+      assert.equal(await converter.eval(`(() => {
+        const button = document.getElementById("converter-add");
+        const size = button.getBoundingClientRect();
+        return document.documentElement.scrollWidth <= innerWidth && size.height >= 44 && size.width >= 44 &&
+          button.querySelector("use").href.baseVal.endsWith("#upload") &&
+          getComputedStyle(button.closest(".pt-drop-zone")).borderStyle === "dashed";
+      })()`), true, `${width}px Image Converter in ${theme}`);
+    }
   }
   assert.match(await converter.eval(`(async () => { ${converterSmoke}\nreturn runConverterSmoke({ download: true }); })()`), /^Passed/);
   await savedPng("smoke-large.png", 15, 9);
@@ -247,6 +258,7 @@ try {
   await converter.eval('document.querySelector("#converter-results a[download]").click()');
   await savedPng("pwa-synthetic.png", 8, 6);
   const resultURL = await converter.eval('document.querySelector("#converter-results a[download]").href');
+  await captureControls(converter, "image-converter-desktop-light", ".converter-workspace");
 
   const settings = await tab();
   await settings.open(`${subpath}#/settings`);
@@ -320,6 +332,7 @@ try {
   await settings.eval('document.querySelector("#preview-summary-tab").focus()');
   await settings.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
   await until(() => settings.eval('document.activeElement.id === "preview-details-tab"'), "keyboard showcase tabs");
+  await testShowcaseControls(settings);
   await settings.open(`${subpath}#/settings`);
   await status(settings, "Ready for offline use");
   assert.equal(await settings.eval('document.documentElement.dataset.theme'), "light");

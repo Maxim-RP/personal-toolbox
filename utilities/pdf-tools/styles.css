@@ -7,18 +7,6 @@
   padding: var(--pt-space-3);
 }
 
-.pdf-tools .pdf-document-panel[data-dragging] {
-  border-color: var(--pt-accent);
-  outline: var(--pt-focus-width) solid var(--pt-accent);
-  background: var(--pt-accent-subtle);
-}
-
-.pdf-tools .pdf-add {
-  display: grid;
-  justify-items: start;
-  gap: var(--pt-space-2);
-}
-
 .pdf-tools .pdf-disclosure {
   padding: 0 var(--pt-space-3);
 }
@@ -85,13 +73,8 @@
   overflow-wrap: anywhere;
 }
 
-.pdf-tools .pdf-row-actions {
-  display: flex;
-  gap: var(--pt-space-1);
-}
-
-.pdf-tools .pdf-row-actions .pt-button {
-  flex: none;
+.pdf-tools .pdf-doc .pt-icon-actions {
+  flex-wrap: nowrap;
 }
 
 .pdf-tools .pdf-page {
@@ -103,10 +86,6 @@
 
 .pdf-tools .pdf-page > .pt-stack {
   gap: var(--pt-space-1);
-}
-
-.pdf-tools .pdf-page .pdf-row-actions {
-  flex-wrap: wrap;
 }
 
 .pdf-tools .pdf-thumbnail {

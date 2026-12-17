@@ -36,7 +36,9 @@ Load `ui.css` on the utility page. Resolve the URL relative to that page so it w
 | `.pt-table-scroll`, `.pt-table`, `.pt-table--hover`, `.pt-table__number`, `.pt-table__empty` | Use a focusable, named scroll region around a native table. Add the hover modifier to the table and numeric alignment to the affected headers and cells. Put the empty-state class on a cell spanning all columns. See [Tables](#tables). |
 | `.pt-picklist`, `.pt-picklist__trigger`, `.pt-picklist__panel`, `.pt-picklist__options` | Style a native checkbox disclosure and its scrollable option area. Enhance with [bindPicklist](#multi-select-picklists). |
 | `.pt-card`, `.pt-utility-card` | Use on a semantic section or article with a heading. Add `.pt-card` and `.pt-utility-card` together for utility entries with a description and a final `.pt-cluster` for actions. |
-| `.pt-drop-zone`, `.pt-file-input` | Place a visibly labeled native file input in a drop area. Load the optional module below to add drag and drop. |
+| `.pt-drop-zone` | Dashed, responsive file selection area with a visible upload button and drag-over feedback. |
+| `.pt-file-input` | Style a directly visible native file input when its browser-provided filename display is useful. |
+| `.pt-icon-actions` | Keep adjacent icon buttons spaced consistently and allow them to wrap. |
 | `.pt-file-list`, `.pt-file-item`, `.pt-file-item__details` | Use a `ul` with `role="list"` so Safari retains list semantics with list markers hidden. Put file names and metadata in the details element. Give remove buttons a file-specific name and move focus to a neighboring action or the picker when removing the focused row. |
 | `.pt-status`, `.pt-status--success`, `.pt-status--warning`, `.pt-status--error` | Use visible text to communicate meaning. Add `role="status"` to a persistent element for polite updates, or use `role="alert"` for a genuinely urgent error. Static messages need no live-region role. |
 | `.pt-progress` | Label native `progress` and provide visible progress or loading text. Set `value` for determinate progress and omit it when the duration is unknown. Announce milestones and completion. |
@@ -112,25 +114,38 @@ Initialize selections with native `checked` attributes. `getSelectedValues()` re
 
 The panel opens in the page flow and stays open while users select. Done and Escape close it and return focus to the trigger. The trigger can also toggle it closed. Native Tab navigation is available throughout, and long lists scroll inside the option area.
 
-## Icon buttons
+## Icon Button
 
-`createIconButton(icon, label)` from [icon-button.js](icon-button.js) creates a native button using the shared focus and touch-target styles. Pass an action label such as `Move page 2 up` and bind a click handler. Use native `disabled` for unavailable actions. `createIcon(icon)` creates a decorative SVG for controls that already have a text label.
+`createIconButton(icon, label)` from [icon-button.js](icon-button.js) creates a native `button.pt-button.pt-button--icon`. Pass a specific action name such as `Move page 2 up` and bind a click handler. The SVG is decorative and the button's name comes from `aria-label`. Use `.pt-icon-actions` for a row of adjacent icon buttons. `createIcon(icon)` creates a decorative SVG for controls that already have a text label.
 
-## File selection API
+Icon buttons use a square touch target of at least 44 CSS pixels, a shared icon size, and a visible border in each theme. Hover emphasizes the border and the pressed state accents the surface. Keep the shared keyboard focus outline visible. Use native `disabled` to block activation and skip the button in the Tab order. The disabled icon, border, and surface use muted theme tokens.
+
+## File Drop Zone
+
+```html
+<div class="pt-drop-zone" id="file-drop">
+  <button class="pt-button" id="file-add" type="button" aria-describedby="file-help">
+    <svg class="pt-icon" aria-hidden="true"><use href="../ui/icons.svg#upload"/></svg>
+    Add documents
+  </button>
+  <input id="file-input" type="file" accept=".pdf,application/pdf" multiple hidden>
+  <p class="pt-small pt-muted" id="file-help">Drop PDF documents here.</p>
+</div>
+```
 
 ```js
-import { bindFileDrop } from "../ui/file-drop.js";
+import { bindFilePicker } from "../ui/file-drop.js";
 
-const unbind = bindFileDrop(dropZone, fileInput, (files) => {
+const unbind = bindFilePicker(addButton, dropZone, fileInput, (files) => {
   // Validate the files and update the utility's local state.
 });
 ```
 
-`bindFileDrop(zone, input, onFiles)` accepts a drop target, a native `input[type="file"]`, and a callback that receives a nonempty `File[]` from either the picker or the drop target. It sets `data-dragging` on the zone while an enabled file target is active. The native picker stays visible and operable without the module. For a picker-only experience, listen for `change` on the input directly.
+The visible button opens the native chooser synchronously in its click handler, including when activated by keyboard. Keep the input hidden and render selected filenames in the utility's list. The binding clears the input value after taking a `File[]` snapshot, so users can add files or choose the same file again. The same callback receives drops, and `data-dragging` provides feedback while files hover over an enabled zone.
 
-Use `bindFilePicker(button, zone, input, onFiles)` for a native button with a custom label such as **Add PDF documents**. Give the button visible text and the shared `pt-button` class. Set `hidden` on the file input so the browser's filename display is out of the layout. The button opens the chooser synchronously and the same callback handles drops. When the control is unavailable, disable both the button and input.
+Configure the visible label, help, `accept`, and `multiple` for each utility. Validate type, count, size, and content from either source. Disable the native input when selection is unavailable. Disable the button too, or set `aria-disabled="true"` on it to retain focus during busy work. The binding blocks activation in either case. Call `unbind()` when the utility tears down the control.
 
-The input controls picker options such as `accept` and `multiple`. The utility must validate type, count, size, and content for both sources. Drops are passed through as received so the utility can explain unsupported files or counts. Dropping does not update `input.files`. Use the callback for processing and any file list. If the same file can be selected again, clear `input.value` after accepting or removing it. Call the returned `unbind()` if the utility tears down or remounts this UI.
+`bindFileDrop(zone, input, onFiles)` remains available for visible native file inputs. It leaves the picker value and repeated-selection behavior under the caller's control.
 
 Treat file names as untrusted text and render them with `textContent`. Keep files and results on the device. The shared module does not read, upload, or persist the files. There are no custom elements to register.
 
@@ -140,7 +155,7 @@ All public tokens are CSS custom properties with the `--pt-` prefix in [ui.css](
 
 | Category | Token names after `--pt-` |
 | --- | --- |
-| Surfaces and text | `background`, `surface`, `surface-subtle`, `text`, `text-muted`, `border`, `control-border`, `scrim` |
+| Surfaces and text | `background`, `surface`, `surface-subtle`, `text`, `text-muted`, `border`, `control-border`, `control-border-disabled`, `scrim` |
 | Accent and feedback | `accent`, `accent-hover`, `accent-subtle`, `on-accent`, `success`, `success-subtle`, `warning`, `warning-subtle`, `error`, `error-hover`, `error-subtle`, `on-error` |
 | Typography | `font`, `font-small`, `font-body`, `font-heading`, `font-section`, `font-title`, `weight-medium`, `weight-bold`, `leading`, `leading-heading`, `heading-tracking` |
 | Spacing | `space-1` through `space-7`, `gutter` |

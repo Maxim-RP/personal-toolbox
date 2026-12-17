@@ -75,12 +75,20 @@
               <button class="pt-button" type="button" id="reset-sample">Reset sample</button>
               <button class="pt-button pt-button--text" type="button" id="focus-field">Focus text field</button>
               <button class="pt-button pt-button--destructive" type="button" data-open-dialog>Clear files</button>
-              <button class="pt-button pt-button--icon" type="button" id="dismiss-action" aria-label="Dismiss action feedback">
-                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#close"/></svg>
-              </button>
               <button class="pt-button pt-button--primary" type="button" disabled>Unavailable</button>
             </div>
             <p class="pt-status" id="action-status" role="status">Choose an action to see its feedback.</p>
+          </div>
+          <div class="pt-card pt-stack" id="icon-buttons">
+            <h3 id="icon-buttons-title">Icon buttons</h3>
+            <div class="pt-icon-actions" role="group" aria-labelledby="icon-buttons-title">
+              <button class="pt-button pt-button--icon" type="button" id="dismiss-action" aria-label="Dismiss action feedback">
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#close"/></svg>
+              </button>
+              <button class="pt-button pt-button--icon" type="button" id="disabled-icon" aria-label="Dismiss unavailable feedback" disabled>
+                <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#close"/></svg>
+              </button>
+            </div>
           </div>
           <div class="pt-card pt-stack">
             <h3 id="button-group-title">Button group</h3>
@@ -353,18 +361,17 @@
 
         <section class="pt-stack showcase-section" id="files" aria-labelledby="files-title">
           <h2 id="files-title">Files</h2>
-          <div class="pt-drop-zone pt-stack" id="file-drop">
-            <div class="pt-cluster">
-              <svg class="pt-icon showcase-icon" aria-hidden="true"><use href="./icons.svg#upload"/></svg>
-              <h3>Drop files here</h3>
-            </div>
-            <div class="pt-field">
-              <label for="file-picker">Or choose files</label>
-              <input class="pt-file-input" id="file-picker" type="file" multiple>
-            </div>
-            <div class="pt-cluster">
-              <button class="pt-button pt-button--text" type="button" id="add-sample">Add sample file</button>
-            </div>
+          <div class="pt-drop-zone" id="file-drop">
+            <button class="pt-button" id="file-add" type="button" aria-describedby="file-help">
+              <svg class="pt-icon" aria-hidden="true"><use href="./icons.svg#upload"/></svg>
+              Add files
+            </button>
+            <input id="file-picker" type="file" multiple hidden>
+            <p class="pt-small pt-muted" id="file-help">Drop files here.</p>
+          </div>
+          <div class="pt-cluster">
+            <button class="pt-button pt-button--text" type="button" id="add-sample">Add sample file</button>
+            <label class="pt-choice"><input id="disable-file-picker" type="checkbox"> Disable file selection</label>
           </div>
           <p class="pt-status" id="file-status" role="status"></p>
           <div class="pt-empty" id="file-empty">
