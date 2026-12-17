@@ -160,3 +160,65 @@ export function minifySource(source) {
   }
   return parts.join("");
 }
+
+function inspectedMatch(text, query) {
+  if (!query) return undefined;
+  const folded = text.toLowerCase();
+  const start = folded.indexOf(query);
+  if (start < 0) return undefined;
+  const end = start + query.length;
+  if (folded.length === text.length) return { start, end };
+
+  // Case conversion can expand a code point, such as İ. Map the folded hit to the original text.
+  let original = 0;
+  let lower = 0;
+  let first;
+  for (const char of text) {
+    lower += char.toLowerCase().length;
+    if (first === undefined && lower > start) first = original;
+    original += char.length;
+    if (lower >= end) return { start: first, end: original };
+  }
+}
+
+export function inspectScalar({ source, nodes }, id, field, query) {
+  const node = nodes[id];
+  const range = field === "key" ? node?.property : node?.children ? undefined : node;
+  if (!range) throw new DocumentError("Select a JSON value or a property name to inspect.");
+  const raw = source.slice(range.offset, range.offset + range.length);
+  const decoded = field === "key" ? range.key : node.decoded;
+  const rawMatch = inspectedMatch(raw, query);
+  const decodedMatch = !rawMatch && decoded !== undefined ? inspectedMatch(decoded, query) : undefined;
+  const useDecoded = Boolean(decodedMatch);
+  const chunkSize = 24_000;
+  const lowSurrogate = (text, offset) => /[\uDC00-\uDFFF]/.test(text.charAt(offset));
+
+  return ({ mode = useDecoded ? "decoded" : "source", before, after } = {}) => {
+    const text = mode === "decoded" ? decoded : raw;
+    const match = mode === "decoded" ? decodedMatch : rawMatch;
+    const length = text.length;
+    let start;
+    let end;
+    if (before !== undefined) {
+      end = before;
+      start = Math.max(0, end - chunkSize);
+      if (lowSurrogate(text, start)) start += 1;
+    } else {
+      start = after ?? Math.max(0, (match?.start ?? 0) - chunkSize / 2);
+      if (lowSurrogate(text, start)) start -= 1;
+      end = Math.min(length, start + chunkSize);
+      if (lowSurrogate(text, end)) end -= 1;
+    }
+    const matchStart = Math.max(start, match?.start ?? end);
+    const matchEnd = Math.min(end, match?.end ?? start);
+    return {
+      mode,
+      alternate: useDecoded,
+      text: text.slice(start, end),
+      start,
+      end,
+      length,
+      highlight: matchStart < matchEnd ? [matchStart - start, matchEnd - start] : undefined,
+    };
+  };
+}

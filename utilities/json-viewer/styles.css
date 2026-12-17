@@ -198,6 +198,12 @@
   font: var(--pt-font-small) / var(--pt-leading) var(--pt-font);
 }
 
+.json-hidden-match {
+  margin-inline-end: var(--pt-space-2);
+  color: var(--pt-warning);
+  font: var(--pt-font-small) / var(--pt-leading) var(--pt-font);
+}
+
 .json-branch-pages {
   display: flex;
   align-items: center;
@@ -220,4 +226,28 @@
   .json-disclosure, .json-node { min-block-size: var(--pt-control-size); }
   .json-disclosure { inline-size: var(--pt-control-size); }
   .json-tree-line:not(:has(.json-disclosure)) { padding-inline-start: calc(var(--pt-control-size) + var(--pt-space-1)); }
+}
+
+.json-viewer .json-inspector {
+  inline-size: min(58rem, calc(100% - 2 * var(--pt-gutter)));
+}
+
+.json-inspector .json-panel-heading { padding: 0; }
+
+.json-inspector-content {
+  margin: 0;
+  padding: var(--pt-space-3);
+  max-block-size: min(45vh, 24rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--pt-background);
+  border: var(--pt-border-width) solid var(--pt-border);
+  border-radius: var(--pt-radius-control);
+}
+
+.json-inspector-content mark {
+  background: var(--pt-warning-subtle);
+  color: var(--pt-warning);
+  text-decoration: underline;
 }

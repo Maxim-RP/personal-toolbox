@@ -23,6 +23,8 @@ function branchPages(id, name, branch, count) {
   const next = control("›", "pt-button", "page", id, `Next children of ${name}`);
   previous.dataset.direction = "-1";
   next.dataset.direction = "1";
+  previous.dataset.branchVersion = branch.version;
+  next.dataset.branchVersion = branch.version;
   previous.dataset.treeFocus += "-previous";
   next.dataset.treeFocus += "-next";
   previous.disabled = branch.page === 0;
@@ -49,7 +51,11 @@ function treeItem(row, selected) {
   const select = control(undefined, "json-node", "select", id);
   select.dataset.select = id;
   select.dataset.name = name;
+  if (count === undefined) select.dataset.scalar = "";
+  if (row.keyTruncated || row.hiddenKeyMatch) select.dataset.inspectKey = "";
   select.setAttribute("aria-pressed", String(selected === id));
+  if (row.hiddenKeyMatch) select.append(element("span", "Match in full key", "json-hidden-match"));
+  if (row.hiddenValueMatch) select.append(element("span", "Match in full value", "json-hidden-match"));
   const key = element(matches?.key ? "mark" : "span", name, "json-key");
   select.append(key, document.createTextNode(": "));
   if (count === undefined) {

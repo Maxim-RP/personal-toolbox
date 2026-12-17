@@ -8,13 +8,15 @@ export function createTree(model) {
   let results = [];
   let active = -1;
   let visibleRows = 1;
+  let branchVersion = 0;
+  let query = "";
 
   function open(id, page = 0, size = childrenPerPage) {
-    const count = nodes[id].children?.length;
-    if (!count) return true;
+    const count = nodes[id]?.children?.length;
+    if (!count || !Number.isInteger(page) || page < 0 || page >= Math.ceil(count / size)) return false;
     const length = Math.min(count - page * size, size);
     if (visibleRows + length > maxTreeRows) return false;
-    opened.set(id, { page, size, length });
+    opened.set(id, { page, size, length, version: ++branchVersion });
     visibleRows += length;
     return true;
   }
@@ -29,6 +31,20 @@ export function createTree(model) {
 
   function children(id, { page, size, length }) {
     return nodes[id].children.slice(page * size, page * size + length);
+  }
+
+  function descendants(id) {
+    const branch = opened.get(id);
+    if (!branch) return 0;
+    return branch.length + children(id, branch).reduce((total, child) => total + descendants(child), 0);
+  }
+
+  function isVisible(id) {
+    const node = nodes[id];
+    if (!node) return false;
+    if (id === 0) return true;
+    const parent = opened.get(node.parent);
+    return Boolean(parent && Math.floor(node.index / parent.size) === parent.page);
   }
 
   function collapse() {
@@ -53,8 +69,9 @@ export function createTree(model) {
     return full;
   }
 
-  function search(query) {
-    matches = findMatches(model, query);
+  function search(value) {
+    query = value.toLowerCase();
+    matches = findMatches(model, value);
     results = Array.from(matches.keys());
     active = -1;
     return step(1);
@@ -74,24 +91,35 @@ export function createTree(model) {
   }
 
   function preview(offset, length) {
-    const end = offset + Math.min(length, 240);
-    return source.slice(offset, end) + (length > 240 ? "…" : "");
+    let end = offset + Math.min(length, 240);
+    if (/[\uDC00-\uDFFF]/.test(source.charAt(end))) end -= 1;
+    return source.slice(offset, end);
   }
 
   function row(id) {
     const node = nodes[id];
     const branch = opened.get(id);
+    const key = node.property && preview(node.property.offset, node.property.length);
+    const value = node.children ? undefined : preview(node.offset, node.length);
+    const match = matches.get(id);
+    const keyMatch = match?.key && key.toLowerCase().includes(query);
+    const valueMatch = match?.value && value.toLowerCase().includes(query);
+    const keyTruncated = key !== undefined && key.length < node.property.length;
     return {
       id,
-      name: node.property ? preview(node.property.offset, node.property.length) : node.index ?? "$",
+      name: node.property ? key + (keyTruncated ? "…" : "") : node.index ?? "$",
+      keyTruncated,
       type: node.type,
       duplicate: node.property?.duplicate,
-      value: node.children ? undefined : preview(node.offset, node.length),
+      value: value !== undefined && value.length < node.length ? value + "…" : value,
       count: node.children?.length,
-      matches: matches.get(id),
+      matches: { key: keyMatch, value: valueMatch },
+      hiddenKeyMatch: match?.key && !keyMatch,
+      hiddenValueMatch: match?.value && !valueMatch,
       current: results[active] === id,
       branch: branch && {
         page: branch.page,
+        version: branch.version,
         pages: Math.ceil(node.children.length / branch.size),
         start: branch.page * branch.size,
         end: branch.page * branch.size + branch.length,
@@ -100,25 +128,33 @@ export function createTree(model) {
     };
   }
 
-  open(0);
+  if (nodes[0].children?.length) open(0);
   return {
+    query: () => query,
     snapshot: () => ({ root: row(0), matchPosition: active + 1, matchCount: results.length }),
     search,
     step,
     expand,
     collapse,
     toggle(id) {
+      if (!isVisible(id) || !nodes[id].children?.length) return true;
       if (!opened.has(id)) return open(id);
       close(id);
       return true;
     },
-    page(id, direction) {
+    page(request) {
+      const { id, direction, version } = request ?? {};
       const branch = opened.get(id);
+      // A click belongs to the branch view that produced it, even after a close and reopen.
+      if (!branch || branch.version !== version || (direction !== -1 && direction !== 1)) return true;
+      const page = branch.page + direction;
+      const count = nodes[id].children.length;
+      const { size } = branch;
+      if (page < 0 || page >= Math.ceil(count / size)) return true;
+      const length = Math.min(size, count - page * size);
+      if (visibleRows - descendants(id) + length > maxTreeRows) return false;
       close(id);
-      // A last page can be smaller than the preceding page.
-      if (open(id, branch.page + direction, branch.size)) return true;
-      open(id, branch.page, branch.size);
-      return false;
+      return open(id, page, size);
     },
   };
 }

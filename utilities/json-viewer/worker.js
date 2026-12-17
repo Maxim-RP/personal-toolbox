@@ -1,4 +1,4 @@
-import { byteLength, DocumentError, formatSource, minifySource, pathFor, positionAt, readDocument, sourceValue } from "./document.js";
+import { byteLength, DocumentError, formatSource, inspectScalar, minifySource, pathFor, positionAt, readDocument, sourceValue } from "./document.js";
 import { maxBytes } from "./limits.js";
 import { textPages } from "./text-pages.js";
 import { createTree } from "./tree.js";
@@ -7,6 +7,7 @@ let model;
 let tree;
 let formatted;
 let pages;
+let inspection;
 
 function parse(source) {
   model = readDocument(source);
@@ -35,6 +36,10 @@ function run(action, data) {
     case "minify": return minifySource(model.source);
     case "value": return sourceValue(model, data);
     case "path": return pathFor(model.nodes, data);
+    case "inspect":
+      inspection = inspectScalar(model, data.id, data.field, tree.query());
+      return inspection();
+    case "inspect-page": return inspection(data);
     case "search": return { reveal: tree.search(data), ...tree.snapshot() };
     case "match": return { reveal: tree.step(data), ...tree.snapshot() };
     case "collapse":
@@ -45,7 +50,7 @@ function run(action, data) {
     case "toggle":
       return { limited: !tree.toggle(data), ...tree.snapshot() };
     case "page":
-      return { limited: !tree.page(data.id, data.direction), ...tree.snapshot() };
+      return { limited: !tree.page(data), ...tree.snapshot() };
     default: throw new Error("Unknown JSON Viewer operation.");
   }
 }

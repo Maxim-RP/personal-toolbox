@@ -63,7 +63,9 @@ const markup = `
         </div>
         <div class="json-scroll json-tree-scroll json-code" id="json-tree-content" tabindex="0" role="region" aria-label="JSON hierarchy"></div>
         <div class="json-panel-footer json-actions pt-cluster">
-          <span class="pt-small pt-muted json-selection" id="json-selection">Select a row to copy</span>
+          <span class="pt-small pt-muted json-selection" id="json-selection">Select a row to inspect or copy</span>
+          <button type="button" class="pt-button pt-button--text" data-action="inspect-key" hidden>Inspect key</button>
+          <button type="button" class="pt-button pt-button--text" data-action="inspect-value" disabled>Inspect value</button>
           <button type="button" class="pt-button pt-button--text" data-action="value" disabled>Copy value</button>
           <button type="button" class="pt-button pt-button--text" data-action="path" disabled>Copy path</button>
         </div>
@@ -79,6 +81,21 @@ const markup = `
     </section>
   </div>
   <p class="json-feedback pt-small pt-muted" role="status" id="json-feedback"></p>
+  <dialog class="pt-dialog json-inspector" id="json-inspector" aria-labelledby="json-inspector-title">
+    <div class="pt-stack">
+      <div class="json-panel-heading">
+        <h2 id="json-inspector-title">Inspect value</h2>
+        <button type="button" class="pt-button" data-action="inspect-close" autofocus>Close</button>
+      </div>
+      <pre class="json-code json-inspector-content" id="json-inspector-content" tabindex="0" role="region" aria-label="Inspected JSON text"></pre>
+      <p class="pt-small pt-muted" id="json-inspector-status" role="status"></p>
+      <div class="json-actions pt-cluster">
+        <button type="button" class="pt-button" data-action="inspect-previous" disabled>Previous part</button>
+        <button type="button" class="pt-button" data-action="inspect-next" disabled>Next part</button>
+        <button type="button" class="pt-button pt-button--text" data-action="inspect-mode" hidden>Show JSON source</button>
+      </div>
+    </div>
+  </dialog>
 `;
 
 export function mount(container) {
@@ -100,6 +117,8 @@ export function mount(container) {
   const feedback = get("feedback");
   const numberOfMatches = get("match-count");
   const selection = get("selection");
+  const inspector = get("inspector");
+  const inspectorText = get("inspector-content");
   const tabs = view.querySelector("[role=tablist]");
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -125,6 +144,8 @@ export function mount(container) {
   let textPage = 0;
   let textLoaded = false;
   let selected;
+  let inspection;
+  let inspectionRevision = 0;
   let valid = false;
   const pending = new Map();
   const downloads = new Map();
@@ -150,14 +171,16 @@ export function mount(container) {
     search.disabled = !enabled;
   }
 
-  function setSelection(id, name) {
-    selected = id;
-    selection.textContent = id === undefined ? "Select a row to copy" : `Selected ${name}`;
-    selection.title = id === undefined ? "" : selection.textContent;
-    button("value").disabled = id === undefined;
-    button("path").disabled = id === undefined;
+  function setSelection(control) {
+    selected = control ? Number(control.dataset.select) : undefined;
+    selection.textContent = control ? `Selected ${control.dataset.name}` : "Select a row to inspect or copy";
+    selection.title = control ? selection.textContent : "";
+    button("value").disabled = !control;
+    button("path").disabled = !control;
+    button("inspect-value").disabled = !control?.hasAttribute("data-scalar");
+    button("inspect-key").hidden = !control?.hasAttribute("data-inspect-key");
     for (const row of treeContent.querySelectorAll("[data-select]")) {
-      row.setAttribute("aria-pressed", String(Number(row.dataset.select) === id));
+      row.setAttribute("aria-pressed", String(row === control));
     }
   }
 
@@ -197,6 +220,7 @@ export function mount(container) {
 
   function resetOutput(message) {
     revision += 1;
+    inspector.close();
     clearTimeout(timer);
     clearTimeout(searchTimer);
     stopWorker();
@@ -228,7 +252,7 @@ export function mount(container) {
     }
     const match = result.reveal === undefined ? undefined : treeContent.querySelector(`[data-select="${result.reveal}"]`);
     if (match) {
-      setSelection(result.reveal, match.dataset.name);
+      setSelection(match);
       match.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     numberOfMatches.textContent = search.value
@@ -353,6 +377,53 @@ export function mount(container) {
     }
   }
 
+  async function showInspection(action, data) {
+    const current = revision;
+    const latest = ++inspectionRevision;
+    const status = get("inspector-status");
+    const previous = button("inspect-previous");
+    const next = button("inspect-next");
+    const mode = button("inspect-mode");
+    const focused = document.activeElement;
+    if (action === "inspect") {
+      get("inspector-title").textContent = data.field === "key" ? "Inspect key" : "Inspect value";
+      inspectorText.textContent = "";
+      status.textContent = "Loading text…";
+      previous.disabled = true;
+      next.disabled = true;
+      mode.hidden = true;
+      inspector.showModal();
+    }
+    try {
+      const result = await request(action, data);
+      if (current !== revision || latest !== inspectionRevision || !inspector.open) return;
+      inspection = result;
+      const { text, highlight, start, end, length } = result;
+      if (highlight) {
+        const [from, to] = highlight;
+        const mark = document.createElement("mark");
+        mark.textContent = text.slice(from, to);
+        inspectorText.replaceChildren(text.slice(0, from), mark, text.slice(to));
+      } else {
+        inspectorText.textContent = text;
+      }
+      inspectorText.scrollTo(0, 0);
+      inspectorText.querySelector("mark")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const label = result.mode === "decoded" ? "Decoded text" : "JSON source";
+      status.textContent = start || end < length
+        ? `${label} · ${number.format(start + 1)}–${number.format(end)} of ${number.format(length)}`
+        : label;
+      previous.disabled = start === 0;
+      next.disabled = end === length;
+      mode.hidden = !result.alternate;
+      mode.textContent = result.mode === "decoded" ? "Show JSON source" : "Show decoded match";
+      if (focused === previous && previous.disabled) (next.disabled ? inspectorText : next).focus();
+      if (focused === next && next.disabled) (previous.disabled ? inspectorText : previous).focus();
+    } catch (error) {
+      if (current === revision && latest === inspectionRevision && inspector.open) status.textContent = error.message;
+    }
+  }
+
   async function showText(page) {
     if (!valid) return;
     const current = revision;
@@ -454,8 +525,8 @@ export function mount(container) {
   view.addEventListener("click", (event) => {
     const control = event.target.closest("button");
     if (!control || control.disabled) return;
-    const { action, select, name, branchId, direction } = control.dataset;
-    if (select !== undefined) setSelection(Number(select), name);
+    const { action, select, branchId, branchVersion, direction } = control.dataset;
+    if (select !== undefined) setSelection(control);
     switch (action) {
       case "paste": void paste(); break;
       case "clear": replaceInput(""); input.focus(); break;
@@ -469,12 +540,26 @@ export function mount(container) {
       case "previous":
       case "next": void treeAction("match", action === "next" ? 1 : -1); break;
       case "toggle": void treeAction(action, Number(branchId)); break;
-      case "page": void treeAction(action, { id: Number(branchId), direction: Number(direction) }); break;
+      case "page": void treeAction(action, { id: Number(branchId), direction: Number(direction), version: Number(branchVersion) }); break;
+      case "inspect-key":
+      case "inspect-value":
+        void showInspection("inspect", { id: selected, field: action === "inspect-key" ? "key" : "value" });
+        break;
+      case "inspect-previous": void showInspection("inspect-page", { mode: inspection.mode, before: inspection.start }); break;
+      case "inspect-next": void showInspection("inspect-page", { mode: inspection.mode, after: inspection.end }); break;
+      case "inspect-mode": void showInspection("inspect-page", { mode: inspection.mode === "source" ? "decoded" : "source" }); break;
+      case "inspect-close": inspector.close(); break;
       case "expand":
       case "collapse": void treeAction(action); break;
       case "text-previous": void showText(textPage - 1); break;
       case "text-next": void showText(textPage + 1); break;
     }
+  }, { signal });
+  inspector.addEventListener("close", () => {
+    if (inspector.open) return;
+    inspectionRevision += 1;
+    inspection = undefined;
+    inspectorText.textContent = "";
   }, { signal });
   input.addEventListener("input", () => {
     if (previewing) return;
@@ -525,6 +610,7 @@ export function mount(container) {
     clearTimeout(timer);
     clearTimeout(searchTimer);
     stopWorker();
+    inspector.close();
     listeners.abort();
     unbindWorkspace();
     unbindTabs();

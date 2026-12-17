@@ -6,6 +6,8 @@ Open **JSON Viewer** from the Toolbox catalog. Type or paste JSON into Input, us
 
 Use **Tree** to open branches and inspect object and array counts. Search matches keys and scalar values without regard to case. Use the result arrows or Enter and Shift+Enter in the search field to reveal matches. Select a row to copy its JSON value or path. Paths use bracket notation for property names that require escaping, such as `$.records[0]["tier.name"]`. Repeated keys share a path and each row copies its own value.
 
+Select a scalar row and choose **Inspect value** to view the complete JSON source in parts of up to 24,000 UTF-16 code units. The tree marks matches that fall outside its compact preview or appear only after decoding escapes. The inspector jumps to the first match in that row. When a match is visible only in decoded text, **Show JSON source** switches to the original token. Use **Inspect key** for truncated property names and key matches hidden by escapes.
+
 On desktop, drag the separator or focus it and use Left, Right, Home, and End. The Tree and Text tabs also support arrow-key navigation. Narrow windows stack Input above Output.
 
 ## Resource limits

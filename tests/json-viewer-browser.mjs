@@ -200,6 +200,47 @@ export async function testJsonViewer(page, base, until, downloads, origin, allow
   await page.eval(click("clear"));
   assert.equal(await page.eval(status("No JSON entered")), true);
 
+  await page.eval('document.querySelector("#json-tree-tab").click()');
+  await page.eval(assign(JSON.stringify(Array.from({ length: 41 }, (_, index) => index))));
+  const rootRange = () => page.eval('document.querySelector(".json-branch-pages span")?.textContent');
+  await until(async () => await rootRange() === "1–40 of 41", "first tree page");
+  const repeatBranchPage = (direction) => page.eval(`(() => {
+    const button = document.querySelector('.json-branch-pages [data-direction="${direction}"]');
+    for (let i = 0; i < 10; i += 1) button.click();
+  })()`);
+  await repeatBranchPage(1);
+  await until(async () => await rootRange() === "41–41 of 41", "repeated Next clicks stop on the last page");
+  await repeatBranchPage(1);
+  assert.equal(await rootRange(), "41–41 of 41");
+  assert.equal(await page.eval('document.querySelectorAll(".json-tree-line").length'), 2);
+  await repeatBranchPage(-1);
+  await until(async () => await rootRange() === "1–40 of 41", "repeated Previous clicks stop on the first page");
+  await repeatBranchPage(-1);
+  assert.equal(await rootRange(), "1–40 of 41");
+  assert.equal(await page.eval('document.querySelectorAll(".json-tree-line").length'), 41);
+
+  const longToken = String.raw`"${"🚀".repeat(18_000)} \u004Eeedle <img src=https://example.invalid/no.png> ${"z".repeat(26_000)}END"`;
+  await page.eval(assign(longToken));
+  await until(() => page.eval(status("Valid JSON")), "long scalar validates");
+  await search("Needle");
+  await until(() => page.eval('document.querySelector(".json-tree-line[data-current]")?.textContent.includes("Match in full value")'), "a match outside the tree preview is discoverable");
+  assert.equal(await page.eval('document.querySelector("#json-tree-content").textContent.includes("Needle")'), false);
+  await page.eval('document.querySelector("[data-action=inspect-value]").focus()');
+  await key(page, " ", "Space", 32);
+  await until(() => page.eval('document.querySelector("#json-inspector[open] mark")?.textContent === "Needle"'), "keyboard inspection reveals a decoded match");
+  assert.equal(await page.eval('Boolean(document.querySelector("#json-inspector-content img"))'), false);
+  assert.ok(await page.eval('document.querySelector("#json-inspector-content").textContent.length <= 24000'));
+  await page.eval(click("inspect-mode"));
+  await until(() => page.eval('document.querySelector("#json-inspector-status").textContent.startsWith("JSON source")'), "switch to original source");
+  assert.ok(await page.eval(`document.querySelector("#json-inspector-content").textContent.startsWith('"🚀')`));
+  await page.eval(click("inspect-next"));
+  await until(() => page.eval('document.querySelector("#json-inspector-content").textContent.includes("u004Eeedle")'), "page the exact escaped source");
+  await page.eval(click("inspect-next"));
+  await until(() => page.eval(`document.querySelector("#json-inspector-content").textContent.endsWith('END"')`), "inspect the end of the scalar");
+  assert.equal(await page.eval('document.querySelector("[data-action=inspect-next]").disabled'), true);
+  await key(page, "Escape", "Escape", 27);
+  await until(() => page.eval('!document.querySelector("#json-inspector").open && !document.querySelector("#json-inspector-content").textContent'), "close inspection and release its rendered text");
+
   const storage = await page.eval(`(async () => ({
     keys: Object.keys(localStorage),
     databases: (await indexedDB.databases()).map(({ name }) => name),
@@ -214,5 +255,5 @@ export async function testJsonViewer(page, base, until, downloads, origin, allow
   await until(() => page.eval('!document.querySelector(".shell-main--workspace")'), "workspace cleanup on navigation");
   await page.open(`${base}#/utilities/json-viewer`);
   await until(() => page.eval('document.querySelector("#json-input")?.value === ""'), "transient input cleared after new mount");
-  console.log("PASS cold offline JSON startup, native file selection, drop, validation, exact download, copy and paste, search, keyboard, themes, layout, resource limits and cleanup");
+  console.log("PASS cold offline JSON startup, native file selection, drop, validation, exact download, copy and paste, search, keyboard, themes, layout, resource limits, bounded paging, long-value inspection and cleanup");
 }

@@ -169,14 +169,14 @@ const assets = [
   ["utilities/image-converter/canvas.js","852fddeb7cc5d338bc7ed23ebc8753a266b21941b1dffb29cf8f1342a7286afc"],
   ["utilities/image-converter/image-files.js","ddfe074cd80d4763fc5bdc4bf84f2bba7d4c516747ab25e767d8b7f014e8a17b"],
   ["utilities/image-converter/styles.css","d77ec45309b0a8cfc62bca1633334ee2e69abf84370d7944f679dd963b2a83c7"],
-  ["utilities/json-viewer.js","fec941e5047f304c23c44d3213ca067c2f8ef5b0ec6acf35c386c3615866f04b"],
-  ["utilities/json-viewer/document.js","6747d17638ba50b61f0fb59720c3e7b144b4411b51a39eeb07e5f5d6336cc4c0"],
+  ["utilities/json-viewer.js","6350cca425516889c119ed8a746f1b1eac8595bbb918dfcef770d8bbd36e935f"],
+  ["utilities/json-viewer/document.js","30e3450da9692bd2da5482ee837fbedcb608ecf113e0a568580b32a29315924f"],
   ["utilities/json-viewer/limits.js","7d12e98d7448de22a0f05a8ff17b5a55ceb7e415b00ebe3c78b3b409bafcd8e6"],
-  ["utilities/json-viewer/styles.css","6f134cfcef936f54d2a2d23b4cb7fac8068bd3ca64672bf13b50e0c10f5454f8"],
+  ["utilities/json-viewer/styles.css","8729a6d7724242d52032660b5d5553070c8e945c2aad8eebd41b239c84e83c86"],
   ["utilities/json-viewer/text-pages.js","be1b6854a5397bcd876feb6c5881188fba6f222a30d68db3b13ad28fca8bfb4e"],
-  ["utilities/json-viewer/tree-view.js","f6b90f49b3ea26e4de5ecf11c63fc33f41c482931e1c5b822a718b67bb1e7fd7"],
-  ["utilities/json-viewer/tree.js","1c9724c4b03b2a4016e4d636d185d336387363a1d5bdfe72c7ba31bc6f682f5f"],
-  ["utilities/json-viewer/worker.js","1dc09a2ecfd08c727e1681ef22ac2bac5924c7dda4916a64bc365ce2ea34d6f6"],
+  ["utilities/json-viewer/tree-view.js","ab6d37b10028a3edcad4956bb2c52e5cc585542572aa8dc618e9697c17e9fde5"],
+  ["utilities/json-viewer/tree.js","50195539993b990c1a072036cd915b396e347f5d2536fedff5b9af41b1a85b9d"],
+  ["utilities/json-viewer/worker.js","e7484a38187f5ab9cd2794534eda53c3893c7c1a0f4f597f0342573951e6bce3"],
   ["utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/edit.js","cd0173a9a2947b15c4447b21b184ab438b93e01d605d04352b6d96d468ce18da"],
   ["utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/format.js","d45f3774aee20aa65d100cb91203cd0b91bcf1f377c59431bb0df542d634cef2"],
   ["utilities/json-viewer/vendor/jsonc-parser-3.3.1/lib/esm/impl/parser.js","b3683ac2f5c7558abedae13f5b1749980707372dbf63af82a4ead48fda71afcf"],
@@ -383,4 +383,4 @@ const assets = [
   ["dev/pdf-validation/vendor/pdfjs-6.5.438/wasm/openjpeg_nowasm_fallback.js","2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3"],
 ];
 
-startWorker({ version: "0.2.4", fingerprint: "2ca40a50cf69552b835b26146a316660d0d6498592f33ac1fef20c5a1faf2c96", assets });
+startWorker({ version: "0.2.4", fingerprint: "ca650d7b9d59daafb4513fb9930fbad3dda4a6a2a05a2a0d1196f00d4e435f4a", assets });

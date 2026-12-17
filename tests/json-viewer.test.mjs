@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { formatSource, minifySource, findMatches, pathFor, positionAt, readDocument, sourceValue } from "../utilities/json-viewer/document.js";
+import { formatSource, minifySource, findMatches, inspectScalar, pathFor, positionAt, readDocument, sourceValue } from "../utilities/json-viewer/document.js";
 import { maxBytes, maxDepth, maxNodes, maxTreeRows } from "../utilities/json-viewer/limits.js";
 import { createTree } from "../utilities/json-viewer/tree.js";
 import { textPages } from "../utilities/json-viewer/text-pages.js";
@@ -72,10 +72,113 @@ test("branches page lazily, search reveals the matching page, and expand all is 
   assert.equal(pathFor(doc.nodes, found), "$.records[999].Name");
   assert.equal(tree.snapshot().root.branch.rows[0].branch.page, 24);
   assert.equal(tree.step(1), found);
-  assert.equal(tree.page(1, -1), true);
+  assert.equal(tree.page({ id: 1, direction: -1, version: tree.snapshot().root.branch.rows[0].branch.version }), true);
   assert.equal(tree.snapshot().root.branch.rows[0].branch.page, 23);
   tree.collapse();
   assert.equal(visible(tree.snapshot().root), 1);
+});
+
+test("tree paging ignores repeated boundary clicks, stale branch views and invalid directions", () => {
+  const tree = createTree(readDocument(JSON.stringify(Array.from({ length: 81 }, (_, index) => [index]))));
+  const root = () => tree.snapshot().root;
+  const page = (direction, version = root().branch.version) => tree.page({ id: 0, direction, version });
+  function assertRange(first, end, index) {
+    const branch = root().branch;
+    assert.deepEqual([branch.start, branch.end, branch.page, branch.rows.length], [first, end, index, end - first]);
+    assert.deepEqual(branch.rows.map((row) => row.name), Array.from({ length: end - first }, (_, i) => first + i));
+  }
+  for (let i = 0; i < 10; i += 1) page(-1);
+  assertRange(0, 40, 0);
+  const old = root().branch.version;
+  for (let i = 0; i < 10; i += 1) page(1, old);
+  assertRange(40, 80, 1);
+  page(1);
+  for (let i = 0; i < 10; i += 1) page(1);
+  assertRange(80, 81, 2);
+  for (const direction of [0, 2, NaN, -0.5, "-1"]) page(direction);
+  for (const request of [null, undefined, {}, { id: 700, version: root().branch.version, direction: -1 }]) tree.page(request);
+  assertRange(80, 81, 2);
+  const prior = root().branch.version;
+  tree.toggle(0);
+  page(-1, prior);
+  assert.equal(root().branch, undefined);
+  tree.toggle(0);
+  page(1, prior);
+  tree.toggle(161); // Child on a hidden page.
+  assertRange(0, 40, 0);
+  const previous = root().branch.version;
+  page(1);
+  for (let i = 0; i < 10; i += 1) page(-1, previous);
+  assertRange(40, 80, 1);
+  page(-1);
+  assertRange(0, 40, 0);
+});
+
+test("rejected tree pages leave visible descendants and the row budget intact", () => {
+  const doc = readDocument(JSON.stringify({
+    wide: [...Array(40).fill(0), [1, 2]],
+    fillers: Array.from({ length: 9 }, () => Array(40).fill(0)),
+  }));
+  const tree = createTree(doc);
+  const [wide, fillers] = tree.snapshot().root.branch.rows.map((row) => row.id);
+  const branch = () => tree.snapshot().root.branch.rows[0].branch;
+  tree.toggle(wide);
+  tree.page({ id: wide, direction: 1, version: branch().version });
+  tree.toggle(branch().rows[0].id);
+  tree.toggle(fillers);
+  for (const id of doc.nodes[fillers].children) tree.toggle(id);
+  const before = tree.snapshot();
+  for (let i = 0; i < 10; i += 1) {
+    assert.equal(tree.page({ id: wide, direction: -1, version: branch().version }), false);
+  }
+  assert.deepEqual(tree.snapshot(), before);
+  tree.toggle(fillers);
+  assert.equal(tree.page({ id: wide, direction: -1, version: branch().version }), true);
+  assert.equal(branch().rows.length, 40);
+});
+
+test("long raw scalar inspection opens at an off-preview match and pages without dropping text", () => {
+  const source = '"' + "🚀".repeat(12_001) + "Find <me>" + "z".repeat(53_000) + '"';
+  const doc = readDocument(source);
+  const tree = createTree(doc);
+  assert.equal(tree.search("find <me>"), 0);
+  assert.equal(tree.snapshot().root.hiddenValueMatch, true);
+  assert.ok(tree.snapshot().root.value.endsWith("…"));
+  const view = inspectScalar(doc, 0, "value", tree.query());
+  const first = view();
+  assert.equal(first.text.slice(...first.highlight), "Find <me>");
+  let current = first;
+  let reconstructed = current.text;
+  while (current.start) {
+    current = view({ before: current.start });
+    reconstructed = current.text + reconstructed;
+  }
+  current = first;
+  while (current.end < current.length) {
+    current = view({ after: current.end });
+    assert.ok(current.text.length <= 24_000);
+    reconstructed += current.text;
+  }
+  assert.equal(reconstructed, source);
+});
+
+test("inspection shows decoded-only matches and offers their exact source", () => {
+  const source = String.raw`{"${"a".repeat(500)}\u004Bey":"${"a".repeat(24_000)}İ \u004Eeedle"}`;
+  const doc = readDocument(source);
+  const tree = createTree(doc);
+  const found = tree.search("i̇ needle");
+  assert.equal(tree.snapshot().root.branch.rows[0].hiddenValueMatch, true);
+  const inspectValue = inspectScalar(doc, found, "value", tree.query());
+  const decoded = inspectValue();
+  assert.equal(decoded.mode, "decoded");
+  assert.equal(decoded.text.slice(...decoded.highlight), "İ Needle");
+  const raw = inspectValue({ mode: "source", after: 24_000 });
+  assert.match(raw.text, /\\u004Eeedle/);
+
+  tree.search("key");
+  assert.equal(tree.snapshot().root.branch.rows[0].hiddenKeyMatch, true);
+  const key = inspectScalar(doc, found, "key", tree.query())();
+  assert.equal(key.text.slice(...key.highlight), "Key");
 });
 
 test("search can reveal maximum-depth values within the visible row budget", () => {
